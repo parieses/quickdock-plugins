@@ -7,7 +7,8 @@ QuestPhoneMirror 的「接收端 + 控制端」QuickDock 插件：连上手机�
 > **配套手机端（发送端）**：<https://github.com/parieses/QuestPhoneMirror>
 > 手机端负责 MediaProjection 录屏 + H.264 硬编 + 推流，并用无障碍服务执行本插件回传的点击/滑动。
 > 加密/统计/剪贴板/文件推送需手机端 **v0.11+**；手机端未回应 `KEY_EXCHANGE` 时自动回落明文。
-> **v1.3.2 起需配套 2026-11-13 之后的手机端**（视频帧明文策略）；更早版本视频帧仍加密，混连会连上即断。
+> **v1.4.0 起同时支持两种传输**：2026-11-24 之后的手机端（WebRTC 版，视频走视频轨）自动走 WebRTC；
+> 更早的手机端（TCP 裸流版）继续走原 WebCodecs 通路，无需装两套。混连提示见「传输层」一节。
 
 ```
 [手机 QuestPhoneMirror 发送端]                       [本插件（PC）]
@@ -177,6 +178,25 @@ WS 命令: start（本地直连 id=3）        ← 走本地直连
   ③ 默认端口被占用时，自动从 24556 起顺延到第一对空闲端口并标注原因。
 - 点击候选即写入输入框并落盘 `config.json`；服务在跑时会就地重启到新端口。
 
+## 传输层：WebRTC（v1.4.0，配套 2026-11-24 之后的手机端）
+
+手机端重写后不再在 TCP 上推 H.264 裸流，而是：
+
+```
+手机 ──(TCP 0x30 SDP offer)──► 后端 ──(控制通道 {t:'rtc',k:'offer'})──► 前端 RTCPeerConnection
+手机 ◄─(TCP 0x30 SDP answer)── 后端 ◄─(rtc.answer)──────────────────  浏览器 createAnswer()
+手机 ◄─(TCP 0x31 ICE)──────── 后端 ◄─(rtc.ice)─────────────────────  onicecandidate
+手机 ────────────────────── 视频轨（SRTP/UDP，H.264）────────────────► 浏览器硬解 → canvas
+```
+
+要点：
+
+- **视频不过 Go 进程**：后端只中继信令，解码/抖动缓冲/NACK/PLI 全交给浏览器；旧的通路（TCP 裸流 + WebCodecs）保留，旧手机端照旧可用。
+- **mDNS candidate 必须改写**：Chromium 把 host candidate 混淆成 `<uuid>.local`，而手机端为了「纯局域网无 mDNS 解析器也能通」关掉了 mDNS ⇒ 后端把 SDP/ICE 里的 `.local` 换成本机在该网段上的真实 IP（端口不变）后再发给手机。日志里会写「answer 里 N 条 mDNS candidate 已改写为本机地址 X」。
+- **看门狗与 FEEDBACK 停用**：WebRTC 模式下 TCP 上不会再有视频帧，所以「2.5 秒没画面就重连」的看门狗与每秒 `FEEDBACK` 自动跳过（码率由 WebRTC 的 GCC 接管）。
+- **统计来源变了**：手机端不再发 `STATS` 帧，「手机统计」改由前端 `pc.getStats()` 取（解码帧率 / 码率 / 丢帧 / 丢包 / RTT）。
+- **重连自愈**：界面「重新请求画面」会用 `rtc.offer` 把缓存的 offer 取回来重建会话（offer 只在配对那刻发一次）；ICE 失败自动发 `rtc.restart` 让手机端重新协商。
+
 ## 协议对接（严格对齐 QuestPhoneMirror `Proto.kt`）
 
 单条 TCP 双向复用，统一帧格式 `[type:u8][length:u32 LE][body]`：
@@ -198,6 +218,10 @@ WS 命令: start（本地直连 id=3）        ← 走本地直连
 | `0x1A` FILE_ERROR | 手机→本插件 | UTF-8（如未授权、路径非法） |
 | `0x1B` HELLO | 本插件→手机 | UTF-8 设备名（建连后**立即报送**，手机端「连接管理」据此展示是谁） |
 | `0x1C` REJECT | 手机→本插件 | UTF-8 拒绝原因（如未在白名单），发送后即断开 |
+| `0x30` SDP | 双向 | UTF-8 SDP（手机端 offer / 本插件 answer）；**收到即判定本次连接走 WebRTC** |
+| `0x31` ICE | 双向 | UTF-8 `sdpMid\|sdpMLineIndex\|candidate` |
+| `0x32` RTC_READY | 手机→本插件 | 空 body 或 `1`：WebRTC 链路已连通 |
+| `0x33` RTC_RESTART | 本插件→手机 | 空 body：请求 ICE restart（手机端随后重新 offer） |
 | `0x1D` CLIPBOARD | 双向 | UTF-8 文本。手机→本插件 = 手机复制了内容（同步到电脑）；本插件→手机 = 写入手机剪贴板 |
 | `0x1E` KEY_EXCHANGE | 双向 | X.509(SPKI) 编码的 EC(secp256r1) 临时公钥；**握手第一帧、永远明文**（见下节） |
 | `0x1F` STATS | 手机→本插件 | `[fps:u16][bitrateBps:u32][w:u16][h:u16][dropped:u16]`，配对后每秒广播（侧栏「手机统计」） |
@@ -264,11 +288,16 @@ SPS/PPS 由独立的 flags bit1 帧下发（内容为 `SPS+PPS+SPS+PPS`）。后
 | `file.reveal` | — | 在资源管理器中打开下载目录 |
 | `config.get` / `config.set` | `config.set`: `{controlPort?, phoneHost?, phonePort?, autoDiscover?}` | 读写 `config.json`（控制端口变更会就地重启本地服务；`pairCode` 由配对成功时自动写入） |
 | `stream.pull` | `{since, maxChunks?, maxBytes?}` | **兜底**：轮询取流（WebSocket 不可用时启用） |
+| `rtc.offer` | — | 取本次连接缓存的 SDP offer（WebRTC 模式；offer 只在配对那刻发一次，「重新请求画面」靠它重建会话） |
+| `rtc.answer` | `{sdp}` | 把浏览器生成的 answer 写回手机（后端先做 `.local` candidate 改写） |
+| `rtc.ice` | `{mid, idx, cand}` | 把浏览器的 trickle candidate 写回手机（同样改写） |
+| `rtc.restart` | — | 请求手机端重新协商（ICE restart → 新 offer） |
+| `rtc.state` | `{state}` | 前端回报 WebRTC 链路状态（connecting/connected/failed），用于状态栏与日志 |
 
 以上命令既可以通过宿主的 `plugin.execute` 调用，也可以**直接经本地控制通道 WebSocket 下发**
 （载荷同形，把 `command` 换成 `t`，可带 `id`，回复是 `{"t":"res","id":..,"ok":true,"data":..}`）。
 白名单：`start` / `stop` / `status` / `port.suggest` / `phone.reconnect` / `config.get` /
-`config.set` / `stream.pull` / `control.*` / `pair` / `file.*` / `clipboard.send`；
+`config.set` / `stream.pull` / `control.*` / `pair` / `file.*` / `clipboard.send` / `rtc.*`；
 另有两个传输层信令 `filepush.begin` / `filepush.end`（配合二进制数据帧上传文件，不属于 RPC 命令）。
 不含任何本机文件、进程、shell 能力（`file.*` 只读已配对的手机、只写插件自己的 downloads 目录），
 且只监听 `127.0.0.1`。

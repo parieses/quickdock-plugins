@@ -577,7 +577,11 @@
     crypto: false,         // 与手机端的通道是否已加密（v1.2.0）
     stats: null,           // 手机端每秒广播的投屏统计（v1.2.0）
     clipText: '',          // 手机端同步来的最近一条剪贴板文本（v1.2.0）
-    clipDlgOpen: false
+    clipDlgOpen: false,
+    // v1.4.0：新版手机端（2026-11-24 起）视频走 WebRTC 视频轨，TCP 不再有 H.264 裸流。
+    // transport 决定画面来源：'tcp'=旧版手机端走 WebCodecs 解码；'webrtc'=浏览器 PeerConnection。
+    transport: 'tcp',
+    rtc: null              // WebRTC 会话：{ pc, video, remoteSdp, pendingIce, rvfc, raf, statsTimer, ... }
   }
   var uploadCtx = null     // 上传上下文：{ file, off }（随上传建立/取消销毁）
   var UPLOAD_CHUNK = 256 * 1024
@@ -874,9 +878,9 @@
   }
   function setMode(mode) {
     state.mode = mode
-    var label = { ws: 'WebSocket 推流', pull: 'RPC 轮询（兜底）', idle: '—' }[mode] || '—'
+    var label = { ws: 'WebSocket 推流', webrtc: 'WebRTC 视频轨', pull: 'RPC 轮询（兜底）', idle: '—' }[mode] || '—'
     els.modeTag.textContent = label
-    els.modeTag.className = 'p-tag ' + (mode === 'ws' ? 'p-tag-ok' : mode === 'pull' ? 'p-tag-info' : 'p-tag-neutral')
+    els.modeTag.className = 'p-tag ' + (mode === 'ws' || mode === 'webrtc' ? 'p-tag-ok' : mode === 'pull' ? 'p-tag-info' : 'p-tag-neutral')
   }
   function showOverlay(title, desc) {
     els.overlay.classList.remove('hidden')
@@ -908,13 +912,18 @@
     if (st.wsRunning !== undefined) state.wsReady = !!st.wsRunning
     state.remote = st.remote || ''
     els.mRemote.textContent = st.remote || '—'
-    els.mFrames.textContent = st.frames || 0
+    if (st.transport === 'webrtc' || st.transport === 'tcp') state.transport = st.transport
+    // WebRTC 模式下画面根本不经过 Go 进程，后端的 frames/kbps 恒为 0 ——
+    // 这两项改由 pc.getStats() 统计，别拿后端的 0 把它覆盖掉。
+    if (state.transport !== 'webrtc') {
+      els.mFrames.textContent = st.frames || 0
+      if (st.kbps !== undefined) els.mRate.textContent = (st.kbps || 0) + ' kb/s'
+    }
     if (st.screenW) {
       applyScreenInfo(st.screenW, st.screenH, st.dpi)
       els.headInfo.textContent = st.phoneHost ? (st.phoneHost + ':' + st.phonePort + '  ' + st.screenW + '×' + st.screenH) : ''
       evalFrameSizeNote()
     }
-    if (st.kbps !== undefined) els.mRate.textContent = (st.kbps || 0) + ' kb/s'
     if (st.avcC && st.avcC.codec) els.mCodec.textContent = st.avcC.codec
     // v1.1.0：配对状态（新版手机端配对通过前不下发画面、不执行控制）
     if (st.paired !== undefined) state.paired = !!st.paired
@@ -1269,8 +1278,12 @@
     var kbps = Math.round((s.bitrate || 0) / 1000)
     els.mStats.textContent = (s.w || 0) + '×' + (s.h || 0) + ' · ' + (s.fps || 0) + 'fps · ' + kbps + 'kb/s' +
       (s.dropped ? ' · 丢' + s.dropped : '')
-    els.mStats.title = '手机端每秒广播：编码 ' + (s.w || 0) + '×' + (s.h || 0) + '，' + (s.fps || 0) +
-      ' fps，' + kbps + ' kb/s，累计丢帧 ' + (s.dropped || 0)
+    els.mStats.title = s.webrtc
+      ? 'WebRTC 接收统计（pc.getStats）：解码 ' + (s.w || 0) + '×' + (s.h || 0) + '，' + (s.fps || 0) +
+        ' fps，' + kbps + ' kb/s，累计丢帧 ' + (s.dropped || 0) + '，丢包 ' + (s.lost || 0) +
+        (s.rtt != null ? '，RTT ' + s.rtt + 'ms' : '')
+      : '手机端每秒广播：编码 ' + (s.w || 0) + '×' + (s.h || 0) + '，' + (s.fps || 0) +
+        ' fps，' + kbps + ' kb/s，累计丢帧 ' + (s.dropped || 0)
   }
 
   /* ===================== 剪贴板同步（v1.2.0） ===================== */
@@ -1603,36 +1616,43 @@
 
   function onDecoded(frame) {
     try {
-      setFrameSize(frame.displayWidth, frame.displayHeight)
-      // 性能关键点：画布 backing store 只开到「显示尺寸 × DPR」，而不是解码分辨率。
-      // 旧实现把 canvas.width/height 设成手机真实编码分辨率（常见 3200×1440 ≈ 460 万像素），
-      // 每帧浏览器都要合成/缩放这张巨图——一旦宿主 WebView2 走软件渲染（RDP / 虚拟机 / GPU 被 blocklist）
-      // 这一步就是卡顿元凶。改为把 VideoFrame 一次性 drawImage 缩到显示尺寸：浏览器只需拼一张小纹理。
-      // 点击映射只看画布 CSS 盒（getBoundingClientRect），与 backing store 大小无关，坐标精度不受影响。
-      var rect = els.canvas.getBoundingClientRect()
-      var dpr = Math.min(window.devicePixelRatio || 1, 2)
-      var cssW = rect.width || state.cssW || frame.displayWidth
-      var cssH = rect.height || state.cssH || frame.displayHeight
-      var bw = Math.max(1, Math.round(cssW * dpr))
-      var bh = Math.max(1, Math.round(cssH * dpr))
-      if (els.canvas.width !== bw || els.canvas.height !== bh) {
-        els.canvas.width = bw
-        els.canvas.height = bh
-      }
-      ctx.drawImage(frame, 0, 0, frame.displayWidth, frame.displayHeight, 0, 0, bw, bh)
-      state.frames++
-      state.lastFrameAt = Date.now()
-      if (!state.gotFrame) {
-        state.gotFrame = true
-        els.canvas.classList.remove('hidden')
-        hideOverlay()
-        var dt = state.startAt ? '（点击启动后 ' + ((Date.now() - state.startAt) / 1000).toFixed(1) + ' 秒）' : ''
-        log('ok', '首帧已上屏 ' + frame.displayWidth + '×' + frame.displayHeight + dt)
-      }
+      paintFrame(frame, frame.displayWidth, frame.displayHeight)
     } catch (e) {
       log('err', '绘制失败: ' + e.message)
     } finally {
       frame.close()
+    }
+  }
+
+  // paintFrame 把任意可绘制源（VideoFrame / <video>）一次性缩到画布显示尺寸。
+  // 旧版 TCP 通路（WebCodecs 解出的 VideoFrame）与新版 WebRTC 视频轨（<video>）共用这一段，
+  // 保证两条通路的缩放、首帧提示、帧计数完全一致——触摸映射只认画布 CSS 盒，不受来源影响。
+  function paintFrame(src, sw, sh) {
+    setFrameSize(sw, sh)
+    // 性能关键点：画布 backing store 只开到「显示尺寸 × DPR」，而不是解码分辨率。
+    // 旧实现把 canvas.width/height 设成手机真实编码分辨率（常见 3200×1440 ≈ 460 万像素），
+    // 每帧浏览器都要合成/缩放这张巨图——一旦宿主 WebView2 走软件渲染（RDP / 虚拟机 / GPU 被 blocklist）
+    // 这一步就是卡顿元凶。改为把画面一次性 drawImage 缩到显示尺寸：浏览器只需拼一张小纹理。
+    // 点击映射只看画布 CSS 盒（getBoundingClientRect），与 backing store 大小无关，坐标精度不受影响。
+    var rect = els.canvas.getBoundingClientRect()
+    var dpr = Math.min(window.devicePixelRatio || 1, 2)
+    var cssW = rect.width || state.cssW || sw
+    var cssH = rect.height || state.cssH || sh
+    var bw = Math.max(1, Math.round(cssW * dpr))
+    var bh = Math.max(1, Math.round(cssH * dpr))
+    if (els.canvas.width !== bw || els.canvas.height !== bh) {
+      els.canvas.width = bw
+      els.canvas.height = bh
+    }
+    ctx.drawImage(src, 0, 0, sw, sh, 0, 0, bw, bh)
+    state.frames++
+    state.lastFrameAt = Date.now()
+    if (!state.gotFrame) {
+      state.gotFrame = true
+      els.canvas.classList.remove('hidden')
+      hideOverlay()
+      var dt = state.startAt ? '（点击启动后 ' + ((Date.now() - state.startAt) / 1000).toFixed(1) + ' 秒）' : ''
+      log('ok', '首帧已上屏 ' + sw + '×' + sh + dt)
     }
   }
   function onDecodeError(e) {
@@ -1692,6 +1712,216 @@
     return { flags: flags, pts: pts, data: u8.subarray(9) }
   }
 
+  /* ===================== WebRTC 接收（v1.4.0，对齐 QPM 2026-11-24 手机端） =====================
+   * 新版手机端配对后不再在 TCP 上推 H.264 裸流，而是发 SDP offer：
+   *   手机 →(TCP 0x30 SDP)→ 后端 →(控制通道 {t:'rtc',k:'offer'})→ 这里建 RTCPeerConnection；
+   *   浏览器生成 answer / trickle ICE 反向送回后端（rtc.answer / rtc.ice），后端写回 TCP；
+   *   视频由浏览器硬解 H.264 视频轨，直接 drawImage 到同一块画布 —— 布局与触摸映射一行不用改。
+   * 手机端只发 host candidate 且已关掉 mDNS（纯局域网无解析器也能通），
+   * 而 Chromium 侧默认把 host candidate 混淆成 xxx.local，由后端改写成本机 IP 后再发给手机。
+   */
+  function onRtcMessage(m) {
+    if (m.k === 'offer') { rtcAcceptOffer(m.sdp); return }
+    if (m.k === 'ice') { rtcAddIce(m.mid, m.idx, m.cand); return }
+    if (m.k === 'ready') {
+      log('ok', '手机端回报 WebRTC 已连通')
+      return
+    }
+    if (m.k === 'restart') {
+      log('warn', '手机端将重新协商（ICE restart），等待新 offer')
+    }
+  }
+
+  // 信令必须立刻发出：offer 到达时可能正有一条 status 轮询在途，不能让它排在队列后面。
+  function sendRtcSignal(cmd, data) {
+    return call(cmd, data || {}, { timeout: 5000 }).catch(function (e) {
+      log('warn', cmd + ' 发送失败：' + e.message)
+    })
+  }
+
+  function closeRtc() {
+    var r = state.rtc
+    if (!r) return
+    state.rtc = null
+    try {
+      if (r.video && r.rvfc && r.video.cancelVideoFrameCallback) r.video.cancelVideoFrameCallback(r.rvfc)
+    } catch (e) { }
+    if (r.raf) { try { cancelAnimationFrame(r.raf) } catch (e) { } }
+    if (r.statsTimer) clearInterval(r.statsTimer)
+    try {
+      if (r.video) { r.video.pause(); r.video.srcObject = null }
+    } catch (e) { }
+    try {
+      if (r.pc) {
+        r.pc.ontrack = null
+        r.pc.onicecandidate = null
+        r.pc.oniceconnectionstatechange = null
+        r.pc.onconnectionstatechange = null
+        r.pc.close()
+      }
+    } catch (e) { }
+  }
+
+  function rtcAcceptOffer(sdp) {
+    if (!sdp) return
+    if (typeof RTCPeerConnection !== 'function') {
+      log('err', '当前环境不支持 WebRTC（RTCPeerConnection 不可用），无法接收新版手机端画面')
+      showOverlay('环境不支持 WebRTC', '请升级 WebView2 / Chromium 内核后重试（手机端已切换到 WebRTC 推流）')
+      return
+    }
+    var old = state.rtc
+    // 同一份 offer 会被后端补发（控制通道重连 / 主动取 offer）：没必要重建
+    if (old && old.remoteSdp === sdp && old.pc && old.pc.connectionState !== 'failed' && old.pc.connectionState !== 'closed') return
+    closeRtc()
+    state.transport = 'webrtc'
+    setMode('webrtc')
+    els.mCodec.textContent = 'H.264 · WebRTC'
+
+    var rtc = { pc: null, video: null, remoteSdp: sdp, pendingIce: [], rvfc: 0, raf: 0, statsTimer: 0, lastBytes: 0, lastTs: 0 }
+    var pc = new RTCPeerConnection({ iceServers: [] })   // 纯局域网：手机端只有 host candidate，不需要 STUN/TURN
+    rtc.pc = pc
+    state.rtc = rtc
+
+    pc.onicecandidate = function (ev) {
+      if (!ev.candidate || !ev.candidate.candidate) return
+      sendRtcSignal('rtc.ice', {
+        mid: ev.candidate.sdpMid || '',
+        idx: ev.candidate.sdpMLineIndex == null ? 0 : ev.candidate.sdpMLineIndex,
+        cand: ev.candidate.candidate
+      })
+    }
+    pc.ontrack = function (ev) {
+      var stream = (ev.streams && ev.streams[0]) || new MediaStream([ev.track])
+      var v = document.createElement('video')
+      v.autoplay = true
+      v.muted = true
+      v.setAttribute('playsinline', '')
+      // 不能 display:none —— 隐藏的媒体元素在 Chromium 里会被降频解码，帧率和延迟都会掉。
+      // 放到画布背后 1×1、完全透明：既不打扰布局，也保持"可见"解码路径。
+      v.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;z-index:-1'
+      document.body.appendChild(v)
+      v.srcObject = stream
+      rtc.video = v
+      var p = v.play()
+      if (p && p.catch) p.catch(function () { })
+      log('ok', '已收到 WebRTC 视频轨（' + ev.track.kind + '）')
+      startRtcRender(rtc)
+    }
+    pc.oniceconnectionstatechange = function () {
+      var st = pc.iceConnectionState
+      log(st === 'connected' || st === 'completed' ? 'ok' : 'info', 'WebRTC ICE：' + st)
+      sendRtcSignal('rtc.state', { state: st })
+      if (st === 'failed') {
+        // 局域网 ICE 失败基本只有两种成因：candidate 改写没生效（跨网段）、或手机换了 Wi-Fi。
+        // 让手机端 restartIce 重新出一份 candidate，比干等更有效。
+        log('warn', 'ICE 连接失败，请求手机端重新协商…')
+        sendRtcSignal('rtc.restart', {})
+      }
+    }
+    pc.onconnectionstatechange = function () {
+      if (!state.rtc || state.rtc !== rtc) return
+      if (pc.connectionState === 'connected') startRtcStats(rtc)
+      else if (pc.connectionState === 'failed') log('warn', 'WebRTC 连接失败（connectionState=failed）')
+    }
+
+    pc.setRemoteDescription({ type: 'offer', sdp: sdp }).then(function () {
+      rtcFlushIce(rtc)
+      return pc.createAnswer()
+    }).then(function (ans) {
+      return pc.setLocalDescription(ans)
+    }).then(function () {
+      sendRtcSignal('rtc.answer', { sdp: pc.localDescription.sdp })
+      log('info', 'WebRTC answer 已发回手机端，等待视频轨')
+    }).catch(function (e) {
+      log('err', 'WebRTC 协商失败：' + e.message)
+      sendRtcSignal('rtc.state', { state: 'failed' })
+    })
+    log('info', '收到手机端 SDP offer，已建立 WebRTC 接收端')
+  }
+
+  function rtcAddIce(mid, idx, cand) {
+    var r = state.rtc
+    if (!r || !r.pc || !cand) return
+    var c = { candidate: cand, sdpMid: mid || '', sdpMLineIndex: idx || 0 }
+    // setRemoteDescription 之前到达的 candidate 必须先攒着，否则 addIceCandidate 直接抛错
+    if (!r.pc.remoteDescription || !r.pc.remoteDescription.type) { r.pendingIce.push(c); return }
+    r.pc.addIceCandidate(c).catch(function (e) { log('warn', 'addIceCandidate 失败：' + e.message) })
+  }
+
+  function rtcFlushIce(r) {
+    var list = r.pendingIce || []
+    r.pendingIce = []
+    list.forEach(function (c) { r.pc.addIceCandidate(c).catch(function () { }) })
+  }
+
+  // 逐帧渲染：优先 requestVideoFrameCallback（按视频真实帧率触发，省掉重复绘制），
+  // 老内核退化为 rAF 轮询。
+  function startRtcRender(rtc) {
+    if (rtc.rvfc || rtc.raf) return
+    var v = rtc.video
+    if (!v) return
+    function draw() {
+      if (!state.rtc || state.rtc !== rtc) return
+      if (v.readyState < 2 || !v.videoWidth) return
+      try {
+        paintFrame(v, v.videoWidth, v.videoHeight)
+      } catch (e) {
+        log('err', '绘制失败：' + e.message)
+      }
+    }
+    if (v.requestVideoFrameCallback) {
+      var step = function () {
+        if (!state.rtc || state.rtc !== rtc) return
+        draw()
+        rtc.rvfc = v.requestVideoFrameCallback(step)
+      }
+      rtc.rvfc = v.requestVideoFrameCallback(step)
+    } else {
+      var loop = function () {
+        if (!state.rtc || state.rtc !== rtc) return
+        draw()
+        rtc.raf = requestAnimationFrame(loop)
+      }
+      rtc.raf = requestAnimationFrame(loop)
+    }
+  }
+
+  // WebRTC 模式下「手机统计」改由 pc.getStats() 提供：手机端已不再发 STATS 帧。
+  // inbound-rtp 给解码帧率/码率/丢包，candidate-pair 给 RTT。
+  function startRtcStats(rtc) {
+    if (rtc.statsTimer) return
+    rtc.statsTimer = setInterval(function () {
+      if (!state.rtc || state.rtc !== rtc || !rtc.pc) return
+      rtc.pc.getStats(null).then(function (report) {
+        var inb = null, pair = null
+        report.forEach(function (s) {
+          if (s.type === 'inbound-rtp' && (s.kind === 'video' || s.mediaType === 'video')) inb = s
+          if (s.type === 'candidate-pair' && s.state === 'succeeded' && (s.bytesReceived || s.bytesSent || 0) > 0) pair = s
+        })
+        if (!inb) return
+        var now = Date.now()
+        var bytes = inb.bytesReceived || 0
+        var kbps = (rtc.lastTs && now > rtc.lastTs) ? (bytes - rtc.lastBytes) * 8 / 1000 / ((now - rtc.lastTs) / 1000) : 0
+        rtc.lastBytes = bytes
+        rtc.lastTs = now
+        var lost = inb.packetsLost || 0
+        state.stats = {
+          w: inb.frameWidth || state.frameW,
+          h: inb.frameHeight || state.frameH,
+          fps: Math.round(inb.framesPerSecond || 0),
+          bitrate: Math.round(kbps * 1000),
+          dropped: Math.round(inb.framesDropped || 0),
+          webrtc: true,
+          lost: lost,
+          rtt: pair && pair.currentRoundTripTime ? Math.round(pair.currentRoundTripTime * 1000) : null
+        }
+        els.mRate.textContent = Math.round(kbps) + ' kb/s'
+        els.mFrames.textContent = state.frames
+        renderStats()
+      }).catch(function () { })
+    }, 1000)
+  }
+
   /* ===================== 取流：WS 优先，失败退化为轮询 ===================== */
   function handleCtlMessage(raw) {
     var m
@@ -1703,6 +1933,7 @@
       return
     }
     if (m.t === 'config') { ensureDecoder(m.codec, m.description); return }
+    if (m.t === 'rtc') { onRtcMessage(m); return }
     if (m.t === 'log') { log(m.level === 'error' ? 'err' : m.level === 'warn' ? 'warn' : 'info', m.msg); return }
     if (m.t === 'devices' && m.devices && m.devices.length) {
       var dv = m.devices[0]
@@ -1854,6 +2085,18 @@
         if (!ok) fallbackToPull()
       }
     }, 1200)
+
+    // 新版手机端：offer 只在配对那一刻发一次，界面重开 / 重新请求画面后必须主动取回来，
+    // 否则视频轨永远建不起来（TCP 上已经没有裸流可解码）。
+    setTimeout(function () {
+      if (!state.started) return
+      call('rtc.offer', {}, { timeout: 6000 }).then(function (res) {
+        if (!res || !res.sdp) return
+        if (state.rtc && state.rtc.remoteSdp === res.sdp) return
+        log('info', '取到手机端 SDP offer（WebRTC 传输）')
+        rtcAcceptOffer(res.sdp)
+      }).catch(function () { /* 旧版手机端没有该命令/无 offer，静默 */ })
+    }, 400)
   }
 
   function stopStream(full) {
@@ -1864,10 +2107,12 @@
     els.canvas.classList.remove('can-grab')
     els.canvas.classList.remove('dragging')
     if (state.decoder) { try { state.decoder.close() } catch (e) { } state.decoder = null }
+    closeRtc()   // 新版手机端的画面走 WebRTC 视频轨，同样要随停止/重启一起释放
     state.codec = ''; state.descB64 = ''; state.waitKey = true; state.cursor = -1
     // 注意：本地直连通道不在这里关 —— 它是命令通道，停止接收后仍要用它重新启动
     if (full) {
       setMode('idle')
+      state.transport = 'tcp'
       state.frameW = 0; state.frameH = 0; state.sizeNote = ''
       state.orientation = ''; state.oriented = false
       els.mFrame.textContent = '—'
@@ -1886,6 +2131,11 @@
   }
 
   function fallbackToPull() {
+    if (state.transport === 'webrtc') {
+      // 新版手机端画面走 WebRTC 视频轨：TCP 上本来就没有码流，轮询取流只会白转
+      setMode('webrtc')
+      return
+    }
     log('warn', 'WebSocket 不可用，改用 stream.pull 轮询取流（延迟略高）')
     setMode('pull')
     state.cursor = -1
@@ -1895,6 +2145,7 @@
 
   function pumpPull() {
     if (!state.started) return
+    if (state.transport === 'webrtc') { setMode('webrtc'); return }
     call('stream.pull', { since: state.cursor, maxChunks: 24, maxBytes: 512 * 1024 }).then(function (res) {
       if (!res || res.error) throw new Error((res && res.error && res.error.message) || '拉流失败')
       if (res.screenW) {

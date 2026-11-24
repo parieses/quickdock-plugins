@@ -184,6 +184,14 @@ const (
 	TypePing     byte = 0x24 // 本插件→手机 body=[t1:u32 LE]（本机单调毫秒低 32 位）
 	TypePong     byte = 0x25 // 手机→本插件 body=[t1:u32 LE][t2:u32 LE]（t1 原样回带）
 	TypeFeedback byte = 0x26 // 本插件→手机 body=[fps:u16][backlogMs:u16][dropped:u16][rttMs:u16] LE
+
+	// v1.4.0 起对齐 QPM WebRTC 版（2026-11-24 手机端重写）：
+	// 视频不再走 TCP 裸流，改由 WebRTC 视频轨（SRTP/UDP）承载；这条 TCP 退化为
+	// 辅助通道，只跑配对 / 文件 / 剪贴板 / 延迟探针，外加下面四条信令帧。
+	TypeSdp        byte = 0x30 // 双向 body=UTF-8 SDP（手机端 offer / 本插件 answer）
+	TypeIce        byte = 0x31 // 双向 body=UTF-8 "sdpMid|sdpMLineIndex|candidate"
+	TypeRtcReady   byte = 0x32 // 手机→本插件 body 空或 "1"：WebRTC 链路已连通
+	TypeRtcRestart byte = 0x33 // 本插件→手机 body 空：请求 ICE restart（手机端重新 offer）
 )
 
 const (
@@ -1258,6 +1266,13 @@ type app struct {
 	crypto       bool          // 本次连接是否已建立加密通道（状态展示用）
 	pendingFrame *pendingFrame // 握手期预读的首帧（readLoop 优先处理）
 
+	// WebRTC 传输（v1.4.0）：手机端配对成功后先发 SCREEN_INFO，再发 SDP offer；
+	// 此后视频只走 WebRTC 视频轨，TCP 上再也不会出现 VIDEO_FRAME。
+	rtcMode    bool   // 本次连接是否已切到 WebRTC（收到 SDP 即判定，之后看门狗/FEEDBACK 全部停用）
+	rtcState   string // 前端回报的 WebRTC 链路状态：idle / connecting / connected / failed
+	rtcLocalIP string // 改写 mDNS candidate 用的本机局域网地址（手机端解析不了 .local）
+	rtcOffer   string // 最近一次收到的 offer SDP（控制通道重连时补发，避免错过建仓时机）
+
 	// 手机端投屏统计（v1.2.0，STATS 0x1F 每秒广播）
 	stats    phoneStats
 	hasStats bool
@@ -1396,6 +1411,17 @@ func (a *app) snapshotLocked() map[string]interface{} {
 		"fileDl":        a.fileDLLocked(),
 		"crypto":        a.crypto,
 		"filePush":      a.filePushLocked(),
+	}
+	// 传输方式：webrtc = 视频走 WebRTC 视频轨（新版手机端），tcp = 旧版手机端的 TCP 裸流。
+	// 前端据此决定画面来源（浏览器 PeerConnection / WebCodecs 解码），也用来隐藏已失效的指标。
+	transport := "tcp"
+	if a.rtcMode {
+		transport = "webrtc"
+	}
+	st["transport"] = transport
+	st["rtc"] = map[string]interface{}{
+		"mode":  a.rtcMode,
+		"state": a.rtcState,
 	}
 	if a.hasStats {
 		st["stats"] = map[string]interface{}{
@@ -1570,6 +1596,9 @@ func (a *app) connect(host string, port int, pairCode string) error {
 	a.avcC, a.codec, a.avcCW, a.avcCH = nil, "", 0, 0
 	a.lastErr = ""
 	a.paired = false
+	// WebRTC 会话随连接一起重建：新连接必然重新配对、重新 offer
+	a.rtcMode, a.rtcState, a.rtcOffer = false, "", ""
+	a.rtcLocalIP = localAddrOf(conn)
 	a.pairCode = pairCode
 	a.pairErr = ""
 	a.rejectErr = ""
@@ -1682,7 +1711,9 @@ func (a *app) startFrameWatch(host string, port int) {
 func (a *app) frameWatch(gen int64, host string, port, attempt int) {
 	time.Sleep(frameWatchWait)
 	a.mu.Lock()
-	stale := a.watchGen == gen && a.connected && a.paired && a.frames == a.framesAt
+	// rtcMode 下 TCP 上永远不会再来视频帧（画面走 WebRTC 视频轨），
+	// 这个「收不到画面就重连」的看门狗必须停用，否则每 2.5 秒就把好好的连接掐掉一次。
+	stale := a.watchGen == gen && a.connected && a.paired && !a.rtcMode && a.frames == a.framesAt
 	a.watchAttempt = attempt
 	remote := a.remote
 	a.mu.Unlock()
@@ -1997,6 +2028,44 @@ func (a *app) onPhoneFrame(typ byte, body []byte) {
 		// 统一成 AVCC 再下发：前端用固定 avcC 描述配置解码器，只需喂 AVCC 帧
 		a.pushFrame(flags, pts, normalizeToAVCC(data))
 
+	case TypeSdp:
+		// 手机端配对成功后主动发 offer：这是「本次连接走 WebRTC」的唯一信号。
+		// 从此 TCP 上不会再有 VIDEO_FRAME，本插件把 offer 原样交给前端（浏览器
+		// RTCPeerConnection 生成 answer），视频轨由浏览器自己收——不解码、不中继。
+		sdp := string(body)
+		a.mu.Lock()
+		first := !a.rtcMode
+		alreadySame := a.rtcMode && a.rtcOffer == sdp
+		a.rtcMode = true
+		a.rtcOffer = sdp
+		a.rtcState = "connecting"
+		a.mu.Unlock()
+		if first {
+			a.logf("info", "手机端已切换 WebRTC：视频改走视频轨，TCP 只承载控制与文件")
+		}
+		if !alreadySame {
+			a.broadcastRtc("offer", map[string]interface{}{"sdp": sdp})
+		}
+		a.broadcastStatus()
+
+	case TypeIce:
+		// 手机端的 ICE candidate（逐条 trickle）。前端 addIceCandidate 即可。
+		mid, idx, cand := decodeIce(string(body))
+		a.broadcastRtc("ice", map[string]interface{}{"mid": mid, "idx": idx, "cand": cand})
+
+	case TypeRtcReady:
+		a.mu.Lock()
+		a.rtcState = "connected"
+		a.mu.Unlock()
+		a.logf("ok", "WebRTC 链路已连通（手机端回报 RTC_READY）")
+		a.broadcastRtc("ready", nil)
+		a.broadcastStatus()
+
+	case TypeRtcRestart:
+		// 手机端要求重协商（ICE restart 后重新 offer，SDP 帧随后到达）
+		a.logf("info", "手机端请求重新协商（RTC_RESTART），等待新 offer")
+		a.broadcastRtc("restart", nil)
+
 	case TypePong:
 		// 手机端原样回带 t1；只认最近一次 PING，迟到的 PONG 不影响 RTT。
 		if t1, ok := decodePong(body); ok {
@@ -2163,6 +2232,198 @@ func (a *app) pushFrame(flags byte, pts uint64, data []byte) {
 		copy(env[9:], data)
 		a.strHub.broadcast(wsOpBinary, env)
 	}
+}
+
+// ============================================================ WebRTC 信令（v1.4.0）
+
+// broadcastRtc 把 WebRTC 信令推给前端（控制通道）。
+// 前端可能晚于 offer 才连上本地 WS，因此 offer 另存 a.rtcOffer，新客户端接入时补发。
+func (a *app) broadcastRtc(kind string, extra map[string]interface{}) {
+	msg := map[string]interface{}{"t": "rtc", "k": kind}
+	for k, v := range extra {
+		msg[k] = v
+	}
+	a.ctlHub.broadcastJSON(msg)
+}
+
+// rtcReplayMsg 控制通道新客户端接入时的 offer 补发（nil=本次连接还没进入 WebRTC）。
+func (a *app) rtcReplayMsg() map[string]interface{} {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.rtcMode || a.rtcOffer == "" {
+		return nil
+	}
+	return map[string]interface{}{"t": "rtc", "k": "offer", "sdp": a.rtcOffer}
+}
+
+// decodeIce 解 "sdpMid|sdpMLineIndex|candidate"。畸形载荷按「整串当 candidate」处理，
+// 让前端至少还有机会 addIceCandidate 成功（手机端 candidate 字符串本身信息完整）。
+func decodeIce(body string) (mid string, idx int, cand string) {
+	parts := strings.SplitN(body, "|", 3)
+	if len(parts) < 3 {
+		return "", 0, strings.TrimSpace(body)
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(parts[1]))
+	if err != nil {
+		n = 0
+	}
+	return parts[0], n, parts[2]
+}
+
+// localAddrOf 取本机在这条 TCP 连接上使用的地址：正是手机所在网段的那块网卡。
+// 改写 mDNS candidate 时用它，比「猜第一块网卡」准（多网卡 / VPN / 虚拟网卡场景）。
+func localAddrOf(conn net.Conn) string {
+	if conn == nil {
+		return ""
+	}
+	if ta, ok := conn.LocalAddr().(*net.TCPAddr); ok && ta.IP != nil && !ta.IP.IsLoopback() {
+		return ta.IP.String()
+	}
+	ifs, err := net.Interfaces()
+	if err != nil {
+		return ""
+	}
+	for _, ifc := range ifs {
+		if ifc.Flags&net.FlagUp == 0 || ifc.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addrs, aerr := ifc.Addrs()
+		if aerr != nil {
+			continue
+		}
+		for _, ad := range addrs {
+			if ipn, ok := ad.(*net.IPNet); ok {
+				if ip4 := ipn.IP.To4(); ip4 != nil && !ip4.IsLoopback() {
+					return ip4.String()
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// rewriteMdnsCandidates 把 SDP 里 mDNS 混淆的 host candidate（<uuid>.local）替换成本机局域网 IP。
+//
+// 为什么必须改：Chromium（宿主 WebView2）默认把 host candidate 混淆成 xxx.local，
+// 而手机端为了「纯局域网没有 mDNS 解析器也能互通」把 mDNS 混淆关掉了（见 RtcFactory），
+// 它拿到 .local 名字既解析不了也没有回退路径——不改写就是永远 ICE 连不上。
+// 只换地址、保留端口与其余属性：Chrome 的 candidate 端口就是它真正监听的端口。
+// 返回改写条数（供日志核对）。
+func rewriteMdnsCandidates(sdp, localIP string) (string, int) {
+	if localIP == "" || !strings.Contains(sdp, ".local") {
+		return sdp, 0
+	}
+	lines := strings.Split(sdp, "\n")
+	n := 0
+	for i, ln := range lines {
+		cr := ""
+		body := ln
+		if strings.HasSuffix(body, "\r") {
+			cr = "\r"
+			body = strings.TrimSuffix(body, "\r")
+		}
+		if !strings.HasPrefix(body, "a=candidate:") {
+			continue
+		}
+		if fixed, ok := rewriteCandidateLine(body, localIP); ok {
+			lines[i] = fixed + cr
+			n++
+		}
+	}
+	return strings.Join(lines, "\n"), n
+}
+
+// rewriteCandidateLine 改写单条 candidate：
+// a=candidate:<foundation> <component> <transport> <priority> <address> <port> typ <type> ...
+func rewriteCandidateLine(line, localIP string) (string, bool) {
+	fields := strings.Fields(line)
+	if len(fields) < 8 || fields[6] != "typ" {
+		return line, false
+	}
+	if !strings.HasSuffix(fields[4], ".local") {
+		return line, false
+	}
+	fields[4] = localIP
+	return strings.Join(fields, " "), true
+}
+
+// rtcAnswer 把浏览器生成的 answer 写回手机（先做 mDNS 改写）。
+func (a *app) rtcAnswer(sdp string) error {
+	a.mu.Lock()
+	conn, ip := a.conn, a.rtcLocalIP
+	a.mu.Unlock()
+	if conn == nil {
+		return errors.New("未连接手机发送端")
+	}
+	if ip == "" {
+		ip = localAddrOf(conn)
+		a.mu.Lock()
+		a.rtcLocalIP = ip
+		a.mu.Unlock()
+	}
+	out, n := rewriteMdnsCandidates(sdp, ip)
+	if n > 0 {
+		a.logf("info", "answer 里 %d 条 mDNS candidate 已改写为本机地址 %s（手机端解析不了 .local）", n, ip)
+	}
+	if err := a.sendFrame(TypeSdp, []byte(out)); err != nil {
+		return err
+	}
+	a.logf("info", "已向手机端发送 WebRTC answer（%d 字节，含 %d 条 candidate）", len(out), strings.Count(out, "a=candidate:"))
+	return nil
+}
+
+// rtcIce 写一条 trickle candidate 给手机（同样做 mDNS 改写）。
+func (a *app) rtcIce(mid string, idx int, cand string) error {
+	a.mu.Lock()
+	conn, ip := a.conn, a.rtcLocalIP
+	a.mu.Unlock()
+	if conn == nil {
+		return errors.New("未连接手机发送端")
+	}
+	if ip != "" {
+		if fixed, ok := rewriteCandidateLine(cand, ip); ok {
+			cand = fixed
+		}
+	}
+	return a.sendFrame(TypeIce, []byte(fmt.Sprintf("%s|%d|%s", mid, idx, cand)))
+}
+
+// rtcRestart 请求手机端重新协商（ICE restart → 手机端重新出 offer）。
+func (a *app) rtcRestart() error {
+	if err := a.sendFrame(TypeRtcRestart, nil); err != nil {
+		return err
+	}
+	a.logf("warn", "已请求手机端重新协商（RTC_RESTART，等待新 offer）")
+	return nil
+}
+
+// rtcSetState 记录前端回报的 WebRTC 链路状态（状态栏与日志用）。
+func (a *app) rtcSetState(state string) {
+	state = strings.TrimSpace(state)
+	if state == "" {
+		return
+	}
+	a.mu.Lock()
+	prev := a.rtcState
+	a.rtcState = state
+	remote := a.remote
+	a.mu.Unlock()
+	if prev == state {
+		return
+	}
+	if state == "failed" {
+		a.logf("warn", "WebRTC 链路状态：%s → %s（%s）", dashIfEmpty(prev), state, remote)
+	} else {
+		a.logf("info", "WebRTC 链路状态：%s → %s（%s）", dashIfEmpty(prev), state, remote)
+	}
+	a.broadcastStatus()
+}
+
+func dashIfEmpty(s string) string {
+	if s == "" {
+		return "-"
+	}
+	return s
 }
 
 // sendPair 报送配对码（空码=免密直连请求）。
@@ -3225,6 +3486,7 @@ func (a *app) statsLoop() {
 		a.tickFrames, a.tickBytes = 0, 0
 		a.lastTick = time.Now()
 		live := a.connected && a.paired
+		rtcMode := a.rtcMode
 		fps := int(a.fps + 0.5)
 		backlog, rtt := a.backlogMs, a.rttMs
 		t1 := monotonicMs()
@@ -3240,8 +3502,12 @@ func (a *app) statsLoop() {
 			// PING / FEEDBACK 都是加密控制帧，走 sendFrame 保证 GCM 计数与写出同步。
 			// 旧版手机端不认识这两种帧会直接忽略，不影响连接。
 			_ = a.sendFrame(TypePing, encodePing(t1))
-			// dropped 恒为 0：本端走 TCP 有序收帧、不主动丢帧，解码丢帧只有前端知道。
-			_ = a.sendFrame(TypeFeedback, encodeFeedback(fps, backlog, 0, rtt))
+			// WebRTC 模式下码率由 WebRTC 自己的拥塞控制（GCC + PLI/NACK）接管，
+			// FEEDBACK 已无接收方处理（手机端自适应码率逻辑随 TCP 推流一起下线），不再发。
+			if !rtcMode {
+				// dropped 恒为 0：本端走 TCP 有序收帧、不主动丢帧，解码丢帧只有前端知道。
+				_ = a.sendFrame(TypeFeedback, encodeFeedback(fps, backlog, 0, rtt))
+			}
 		}
 		if a.ctlHub.count() > 0 {
 			a.broadcastStatus()
@@ -3694,6 +3960,12 @@ var wsAllowedCmds = map[string]bool{
 	"file.push":        true,
 	"file.push.cancel": true,
 	"clipboard.send":   true,
+	// WebRTC 信令（v1.4.0）：视频走浏览器 PeerConnection，answer/ICE 必须能直达后端
+	"rtc.answer":  true,
+	"rtc.ice":     true,
+	"rtc.restart": true,
+	"rtc.state":   true,
+	"rtc.offer":   true,
 }
 
 // handleWSControl 处理控制通道 WS 上的文本消息。
@@ -3765,6 +4037,9 @@ var quietCmds = map[string]bool{
 	"control.swipe": true,
 	"control.text":  true,
 	"control.key":   true,
+	// ICE 逐条 trickle + 链路状态回报频率高，写进宿主日志只会淹没关键路径
+	"rtc.ice":   true,
+	"rtc.state": true,
 }
 
 func (a *app) handleExecute(input map[string]interface{}, cmd string) (interface{}, error) {
@@ -3882,8 +4157,53 @@ func (a *app) handleExecute(input map[string]interface{}, cmd string) (interface
 
 	case "stream.pull", "streampull":
 		return a.handleStreamPull(input), nil
+
+	// —— WebRTC 信令（v1.4.0）：前端浏览器建 PeerConnection 后，answer/ICE 经这里回给手机 ——
+	case "rtc.answer", "rtcanswer":
+		sdp := strFrom(input, "sdp")
+		if strings.TrimSpace(sdp) == "" {
+			return nil, errors.New("answer SDP 为空")
+		}
+		if err := a.rtcAnswer(sdp); err != nil {
+			return nil, err
+		}
+		return map[string]interface{}{"ok": true}, nil
+
+	case "rtc.ice", "rtcice":
+		cand := strings.TrimSpace(strFrom(input, "cand"))
+		if cand == "" {
+			return nil, errors.New("candidate 为空")
+		}
+		if err := a.rtcIce(strFrom(input, "mid"), intFrom(input, "idx", 0), cand); err != nil {
+			return nil, err
+		}
+		return map[string]interface{}{"ok": true}, nil
+
+	case "rtc.restart", "rtcrestart":
+		if err := a.rtcRestart(); err != nil {
+			return nil, err
+		}
+		return map[string]interface{}{"ok": true}, nil
+
+	case "rtc.state", "rtcstate":
+		a.rtcSetState(strFrom(input, "state"))
+		return map[string]interface{}{"ok": true, "state": a.rtcStateNow()}, nil
+
+	case "rtc.offer", "rtcoffer":
+		// 前端「重新请求画面」/控制通道重连后主动取一次：offer 只在配对那一刻发一次，
+		// 错过就只能等手机端下次重协商，等于画面永远出不来。
+		a.mu.Lock()
+		sdp, state, mode := a.rtcOffer, a.rtcState, a.rtcMode
+		a.mu.Unlock()
+		return map[string]interface{}{"sdp": sdp, "state": state, "mode": mode}, nil
 	}
 	return nil, fmt.Errorf("unknown command: %s", cmd)
+}
+
+func (a *app) rtcStateNow() string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.rtcState
 }
 
 // ============================================================ 入口
@@ -3905,6 +4225,10 @@ func main() {
 		c.sendJSON(map[string]interface{}{"t": "hello", "name": "control-receiver", "channel": "ctl"})
 		appState.broadcastStatus()
 		appState.ctlHub.broadcastJSON(map[string]interface{}{"t": "devices", "devices": appState.deviceList()})
+		// 前端晚于 offer 才连上控制通道时补发：WebRTC 会话等不了「下次重连」
+		if msg := appState.rtcReplayMsg(); msg != nil {
+			c.sendJSON(msg)
+		}
 	})
 	appState.ctlHub.onText = appState.handleWSControl
 	appState.ctlHub.onBinary = appState.handleWSBinary
