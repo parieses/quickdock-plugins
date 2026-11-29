@@ -18,7 +18,8 @@ body{margin:0}
 .badge{font-size: var(--fs-xs);padding:2px 8px;border-radius:10px;flex-shrink:0}
 .b-on{background:rgba(52,153,62,.18);color:#35c268}
 .b-off{background:var(--danger-soft);color:var(--danger)}
-#msg{font-size: var(--fs-sm);color:var(--danger);min-height:14px}
+#msg{font-size: var(--fs-sm);color:var(--text-secondary);min-height:14px}
+#msg.err{color:var(--danger)}
 </style>
 </head>
 <body>
@@ -55,5 +56,11 @@ document.getElementById('go').onclick=go;
 go();
 </script>
 
+<script>
+/* 状态行默认中性色：只有出现失败类文案才转红，避免"查询中…"看着像报错 */
+(function(){var m=document.getElementById('msg');if(!m)return;
+  function upd(){var t=m.textContent||'';m.classList.toggle('err',/失败|错误|超时|异常|不可用|无权限/.test(t))}
+  new MutationObserver(upd).observe(m,{childList:true,characterData:true,subtree:true});upd()})();
+</script>
 </body>
 </html>

@@ -11,6 +11,8 @@
 .p-qr-box{display:flex;justify-content:center;align-items:center;min-height:220px;padding:var(--sp-4);background:var(--bg-secondary);border:1px solid var(--border);border-radius:var(--radius-lg)}
 .p-qr-box svg{image-rendering:pixelated}
 .p-img-preview{max-width:180px;max-height:180px;border-radius:var(--radius);border:1px solid var(--border)}
+.p-error-inline { margin-top: 6px; font-size: var(--fs-sm); color: var(--danger); }
+.p-error-inline[hidden] { display: none; }
 </style>
 
 <script>
@@ -37,10 +39,11 @@ window.copyViaHost=function(t,cb){var id='cp_'+(++window.__cpSeq),done=false;fun
   <div class="p-content" id="genPane">
     <div class="p-field">
       <input type="text" class="input" id="qrText" placeholder="输入文本或 URL，如 https://github.com/parieses/quickdock" spellcheck="false">
+      <div class="p-error-inline" id="qrErr" hidden></div>
     </div>
     <div class="p-actions">
       <button class="btn p-btn-primary" id="btnGen">生成二维码</button>
-      <button class="btn" id="btnSave" disabled>保存 PNG</button>
+      <button class="btn" id="btnSave" hidden>保存 PNG</button>
       <span class="p-muted">支持 URL / 文本 / 联系人信息，最大 512 字符</span>
     </div>
     <div class="p-hero" style="justify-content:center;min-height:240px">
@@ -71,15 +74,22 @@ var $ = function (id) { return document.getElementById(id) }
 var qrInstance = null
 
 // ---- 生成 ----
+function showErr(msg) {
+  var e = $('qrErr')
+  if (!e) return
+  e.textContent = msg || ''
+  e.hidden = !msg
+}
 function genQR() {
   var text = $('qrText').value.trim()
-  if (!text) { alert('请输入要生成二维码的内容'); return }
-  if (text.length > 512) { alert('内容过长（最多 512 字符）'); return }
+  if (!text) { showErr('请输入要生成二维码的内容'); $('qrText').focus(); return }
+  if (text.length > 512) { showErr('内容过长（' + text.length + '/512 字符），请精简后再生成'); $('qrText').focus(); return }
+  showErr('')
   var box = $('qrBox')
   box.innerHTML = ''
   try {
     qrInstance = new QRCode(box, { text: text, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M })
-    $('btnSave').disabled = false
+    $('btnSave').hidden = false; $('btnSave').disabled = false
   } catch (e) { box.innerHTML = '<span class="p-muted">生成失败: ' + e.message + '</span>' }
 }
 
@@ -184,5 +194,89 @@ window.addEventListener('message', function (e) {
 })
 </script>
 
+<script>
+/* a11y-tabs：给标签栏补 role/aria-selected 与方向键切换。
+   插件标签栏类名不统一（.tabs/.p-tabs/.nt-tabs/.rtab/.side-tab/.cmp-tab…），
+   这里按结构识别：容器的直接子元素里，若 ≥2 个的 class 以 tab 结尾或以 tab- 开头，
+   且这些子元素共享同一个 tab 类名，则该容器视为标签栏。 */
+(function () {
+  if (window.__qdA11yTabs) return;
+  window.__qdA11yTabs = 1;
+  var SKIP = { 'tab-content': 1, 'tab-panel': 1, 'tab-pane': 1, 'tab-body': 1, 'tab-icon': 1, 'tab-badge': 1 };
+  var groups = [];
+  function tokens(el) { return (el.getAttribute('class') || '').trim().split(/\s+/).filter(Boolean); }
+  function tabTokens(el) {
+    return tokens(el).filter(function (c) {
+      if (SKIP[c]) return false;
+      return /(^|-)tab$/.test(c) || /^tab-/.test(c);
+    });
+  }
+  function syncGroup(kids) {
+    var onIdx = -1;
+    for (var i = 0; i < kids.length; i++) {
+      if (/\b(active|is-on|selected|on)\b/.test(kids[i].getAttribute('class') || '')) { onIdx = i; break; }
+    }
+    for (var j = 0; j < kids.length; j++) {
+      kids[j].setAttribute('aria-selected', j === onIdx ? 'true' : 'false');
+      kids[j].setAttribute('tabindex', (onIdx === -1 ? j === 0 : j === onIdx) ? '0' : '-1');
+    }
+  }
+  function adopt() {
+    var all = document.querySelectorAll('body *');
+    for (var i = 0; i < all.length; i++) {
+      var box = all[i];
+      if (tabTokens(box).length) continue;
+      var ch = box.children, kids = [], shared = null;
+      for (var j = 0; j < ch.length; j++) {
+        var tk = tabTokens(ch[j]);
+        if (!tk.length) continue;
+        kids.push(ch[j]);
+        shared = shared ? shared.filter(function (x) { return tk.indexOf(x) >= 0; }) : tk;
+      }
+      if (kids.length < 2 || kids.length > 24 || !shared || !shared.length) continue;
+      if (box.getAttribute('role') !== 'tablist') {
+        box.setAttribute('role', 'tablist');
+        if (!box.hasAttribute('aria-label') && !box.hasAttribute('aria-labelledby')) box.setAttribute('aria-label', '视图切换');
+      }
+      (function (kids) {
+        kids.forEach(function (t, idx) {
+          if (t.getAttribute('role') !== 'tab') t.setAttribute('role', 'tab');
+          if (t.__qdTabKey) return;
+          t.__qdTabKey = 1;
+          t.addEventListener('keydown', function (e) {
+            var k = e.key, nxt = -1;
+            if (k === 'ArrowRight' || k === 'ArrowDown') nxt = (idx + 1) % kids.length;
+            else if (k === 'ArrowLeft' || k === 'ArrowUp') nxt = (idx - 1 + kids.length) % kids.length;
+            else if (k === 'Home') nxt = 0;
+            else if (k === 'End') nxt = kids.length - 1;
+            if (nxt < 0) return;
+            e.preventDefault();
+            kids[nxt].focus();
+            kids[nxt].click();
+          });
+        });
+        syncGroup(kids);
+        if (!box.__qdTabObs) {
+          box.__qdTabObs = 1;
+          new MutationObserver(function () { syncGroup(kids); })
+            .observe(box, { attributes: true, subtree: true, attributeFilter: ['class'] });
+        }
+        groups.push(kids);
+      })(kids);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', adopt);
+  else adopt();
+  setTimeout(adopt, 300);
+  setTimeout(function () { groups.forEach(syncGroup); }, 1200);
+  /* 结果表等标签栏常在拿到数据后才插入，迟到的节点也要接管 */
+  var timer = null;
+  new MutationObserver(function () {
+    if (timer) return;
+    timer = setTimeout(function () { timer = null; adopt(); }, 500);
+  }).observe(document.body, { childList: true, subtree: true });
+})();
+
+</script>
 </body>
 </html>

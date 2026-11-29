@@ -22,10 +22,10 @@
     <div class="s-actions">
       <button class="p-btn" id="wrap" type="button">穿墙: 关</button>
       <button class="p-btn" id="pause" type="button">暂停</button>
-      <button class="p-btn p-btn-primary" id="restart" type="button">重开</button>
+      <button class="p-btn p-btn-primary" id="restart" type="button" title="将清除当前进度，重新开始">重开</button>
     </div>
   </div>
-  <canvas id="cv" class="s-canvas" width="440" height="440"></canvas>
+  <canvas id="cv" class="s-canvas" width="440" height="440" tabindex="0" aria-label="贪吃蛇游戏区，方向键控制移动"></canvas>
   <div class="s-over" id="over" hidden>
     <div class="s-over-text" id="overText">游戏结束</div>
     <button class="p-btn p-btn-primary" id="retry" type="button">再来一局</button>

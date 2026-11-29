@@ -153,7 +153,16 @@ function parseOutline(text){
     prev = it.depth;
   });
 
-  var rootNode = { text: '', children: [], depth: -1, id: seq++ };
+  /* 首行（depth 0）就是中心主题：直接拿它当根。
+     早前一律造一个 text:'' 的虚拟根，画布上就多出一个没有文字的蓝色胶囊。 */
+  var rootNode;
+  if (items[0].depth === 0){
+    rootNode = { text: items[0].text, children: [], depth: -1, id: seq++ };
+    items = items.slice(1);
+    items.forEach(function(it){ it.depth = Math.max(0, it.depth - 1) });
+  } else {
+    rootNode = { text: '中心主题', children: [], depth: -1, id: seq++ };
+  }
   var stack = [rootNode];
   items.forEach(function(it){
     while (stack.length > it.depth + 1) stack.pop();
@@ -239,7 +248,8 @@ function render(){
     var x = PAD + xs[n._depth], y = PAD + n._y, w = n._w, h = NODE_H;
     var col = n._color;
 
-    // 节点
+    // 节点（label 为空时整块跳过，别留一个悬空的空矩形）
+    if (!n._label) return;
     nodes.push('<g class="mm-node" data-id="' + n.id + '">');
     if (n._depth === 0){
       nodes.push('<rect x="' + x + '" y="' + (y - h/2) + '" width="' + w + '" height="' + h + '" rx="' + (h/2) + '" fill="' + col + '"/>');

@@ -17,7 +17,9 @@ body{margin:0}
 .item .code{font-size:22px;font-weight:600;font-family:var(--font-mono);color:var(--accent);letter-spacing:2px}
 .item .cd{font-size: var(--fs-xs);color:var(--text-muted);width:34px;text-align:center}
 .item .del{color:var(--danger);cursor:pointer;font-size: var(--fs-md);padding:0 4px}
-.empty{display:flex;align-items:center;justify-content:center;flex:1;color:var(--text-muted);font-size: var(--fs-md)}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:6px;text-align:center;padding:0 24px;line-height:1.75}
+.empty-t{font-size: var(--fs-md);font-weight:var(--fw-semibold);color:var(--text-secondary)}
+.empty-d{font-size: var(--fs-sm);color:var(--text-muted)}
 #bar{height:3px;background:var(--accent);border-radius:2px;transition:width .9s linear}
 </style>
 </head>
@@ -71,7 +73,7 @@ var store={get:function(){try{return JSON.parse(_qdStoreGet('otp_accounts')||'[]
 function b32(s){s=s.toUpperCase().replace(/=+$/,'').replace(/\s/g,'');var A='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';var bits='',out=[];for(var i=0;i<s.length;i++){var v=A.indexOf(s[i]);if(v<0)continue;bits+=('00000'+v.toString(2)).slice(-5)}for(var j=0;j+8<=bits.length;j+=8)out.push(parseInt(bits.substr(j,8),2));return new Uint8Array(out)}
 async function totp(secret){var key=b32(secret);var kc=await crypto.subtle.importKey('raw',key,{name:'HMAC',hash:'SHA-1'},false,['sign']);var t=Math.floor(Date.now()/1000/30);var buf=new ArrayBuffer(8),dv=new DataView(buf);dv.setUint32(4,t);var h=new Uint8Array(await crypto.subtle.sign('HMAC',kc,buf));var o=h[19]&0xf;var code=(h[o]&0x7f)<<24|h[o+1]<<16|h[o+2]<<8|h[o+3];return('000000'+(code%1000000)).slice(-6)}
 var list=document.getElementById('list');
-async function render(){var accs=store.get();if(!accs.length){list.innerHTML='<div class="empty">还没有账号，添加第一个</div>';return}var now=Math.floor(Date.now()/1000),left=30-now%30;document.getElementById('bar').style.width=(left/30*100)+'%';list.innerHTML='';for(var i=0;i<accs.length;i++){var a=accs[i];var code='……';try{code=await totp(a.secret)}catch(e){code='密钥错误'}var el=document.createElement('div');el.className='item';el.innerHTML='<div class="lab"><div class="n">'+esc(a.label)+'</div><div class="s">'+esc(a.secret)+'</div></div><div class="code" data-i="'+i+'">'+code+'</div><div class="cd">'+left+'</div><div class="del" data-i="'+i+'">删</div>';list.appendChild(el)}}
+async function render(){var accs=store.get();if(!accs.length){list.innerHTML='<div class="empty"><div class="empty-t">还没有账号</div><div class="empty-d">点右上角「添加」，粘贴 Base32 密钥即可生成 6 位验证码；<br>每 30 秒自动刷新，点验证码可复制。</div></div>';return}var now=Math.floor(Date.now()/1000),left=30-now%30;document.getElementById('bar').style.width=(left/30*100)+'%';list.innerHTML='';for(var i=0;i<accs.length;i++){var a=accs[i];var code='……';try{code=await totp(a.secret)}catch(e){code='密钥错误'}var el=document.createElement('div');el.className='item';el.innerHTML='<div class="lab"><div class="n">'+esc(a.label)+'</div><div class="s">'+esc(a.secret)+'</div></div><div class="code" data-i="'+i+'">'+code+'</div><div class="cd">'+left+'</div><div class="del" data-i="'+i+'">删</div>';list.appendChild(el)}}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 document.getElementById('add').onclick=function(){var lab=document.getElementById('label').value.trim(),sec=document.getElementById('secret').value.trim();if(!sec){return}var accs=store.get();accs.push({label:lab||'未命名',secret:sec});store.set(accs);document.getElementById('label').value='';document.getElementById('secret').value='';render()};
 list.addEventListener('click',function(e){if(e.target.classList.contains('del')){var accs=store.get();accs.splice(+e.target.dataset.i,1);store.set(accs);render()}else if(e.target.classList.contains('code')){window.copyViaHost(e.target.textContent)}});

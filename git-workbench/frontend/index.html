@@ -61,7 +61,7 @@
     .gw-danger-box { border:1px solid var(--danger); background:var(--danger-soft); border-radius:var(--radius-lg); padding:var(--sp-3); }
     .gw-toast { position:fixed; top:12px; right:12px; padding:8px 14px; border-radius:var(--radius); font-size:var(--fs-sm); z-index:999; box-shadow:var(--shadow-2); max-width:360px; }
     .gw-toast.ok { background:var(--success); color:#fff; }
-    .gw-toast.err { background:var(--danger); color:#fff; }
+    .gw-toast.err { background:var(--danger-solid); color:#fff; }
     .gw-row { display:flex; align-items:center; gap:var(--sp-2); flex-wrap:wrap; }
     .gw-spacer { flex:1; }
     .gw-list { display:flex; flex-direction:column; gap:4px; max-height:240px; overflow:auto; }
@@ -148,22 +148,22 @@
       <div class="p-section-label">最近提交 <span class="p-spacer"></span> <span class="gw-hint" id="repo-commit-count"></span></div>
       <div style="max-height:300px; overflow:auto">
         <table class="gw-tbl"><thead><tr><th>Hash</th><th>作者</th><th>时间</th><th>说明</th></tr></thead>
-        <tbody id="repo-commits"><tr><td colspan="4" class="gw-hint">请先打开仓库</td></tr></tbody></table>
+        <tbody id="repo-commits"><tr><td colspan="4" class="gw-hint">打开仓库后显示最近的提交记录</td></tr></tbody></table>
       </div>
     </div>
     <div class="gw-grid">
       <div class="p-section">
         <div class="p-section-label">分支</div>
-        <div class="gw-list" id="repo-branches"></div>
+        <div class="gw-list" id="repo-branches"><span class="gw-hint">打开仓库后显示本地与远程分支</span></div>
       </div>
       <div class="p-section">
         <div class="p-section-label">标签</div>
-        <div class="gw-list" id="repo-tags"></div>
+        <div class="gw-list" id="repo-tags"><span class="gw-hint">打开仓库后显示标签</span></div>
       </div>
     </div>
     <div class="p-section" id="repo-status-sec">
       <div class="p-section-label">工作区状态</div>
-      <div id="repo-status"><span class="gw-hint">—</span></div>
+      <div id="repo-status"><span class="gw-hint">打开仓库后显示未提交的改动</span></div>
     </div>
   </div>
 
@@ -753,16 +753,104 @@ function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;
   $('rw-apply').addEventListener('click', function(){
     var path=state().path
     var input=buildRewriteInput(); if(!input) return
-    if(!confirm('确认执行历史改写？将重写提交对象并移动分支引用（自动创建备份引用）。')) return
+    var ask = (typeof window.qdConfirm==='function')
+      ? window.qdConfirm('确认执行历史改写？将重写提交对象并移动分支引用（自动创建备份引用）。')
+      : Promise.resolve(confirm('确认执行历史改写？将重写提交对象并移动分支引用（自动创建备份引用）。'))
+    ask.then(function(ok){ if(!ok) return
     send('rewrite.apply', Object.assign({path:path, confirm:true}, input)).then(function(r){
       if(r.error) throw new Error(r.error)
       toast('改写完成：'+r.changed+' 个提交被重写，备份引用 '+esc(r.backupRef),'ok')
       $('rw-apply').disabled=true
       openRepo()
     }).catch(function(e){ toast('改写失败: '+(e.message||e),'err') })
+    })
   })
 
 })()
+</script>
+<script>
+/* a11y-tabs：给标签栏补 role/aria-selected 与方向键切换。
+   插件标签栏类名不统一（.tabs/.p-tabs/.nt-tabs/.rtab/.side-tab/.cmp-tab…），
+   这里按结构识别：容器的直接子元素里，若 ≥2 个的 class 以 tab 结尾或以 tab- 开头，
+   且这些子元素共享同一个 tab 类名，则该容器视为标签栏。 */
+(function () {
+  if (window.__qdA11yTabs) return;
+  window.__qdA11yTabs = 1;
+  var SKIP = { 'tab-content': 1, 'tab-panel': 1, 'tab-pane': 1, 'tab-body': 1, 'tab-icon': 1, 'tab-badge': 1 };
+  var groups = [];
+  function tokens(el) { return (el.getAttribute('class') || '').trim().split(/\s+/).filter(Boolean); }
+  function tabTokens(el) {
+    return tokens(el).filter(function (c) {
+      if (SKIP[c]) return false;
+      return /(^|-)tab$/.test(c) || /^tab-/.test(c);
+    });
+  }
+  function syncGroup(kids) {
+    var onIdx = -1;
+    for (var i = 0; i < kids.length; i++) {
+      if (/\b(active|is-on|selected|on)\b/.test(kids[i].getAttribute('class') || '')) { onIdx = i; break; }
+    }
+    for (var j = 0; j < kids.length; j++) {
+      kids[j].setAttribute('aria-selected', j === onIdx ? 'true' : 'false');
+      kids[j].setAttribute('tabindex', (onIdx === -1 ? j === 0 : j === onIdx) ? '0' : '-1');
+    }
+  }
+  function adopt() {
+    var all = document.querySelectorAll('body *');
+    for (var i = 0; i < all.length; i++) {
+      var box = all[i];
+      if (tabTokens(box).length) continue;
+      var ch = box.children, kids = [], shared = null;
+      for (var j = 0; j < ch.length; j++) {
+        var tk = tabTokens(ch[j]);
+        if (!tk.length) continue;
+        kids.push(ch[j]);
+        shared = shared ? shared.filter(function (x) { return tk.indexOf(x) >= 0; }) : tk;
+      }
+      if (kids.length < 2 || kids.length > 24 || !shared || !shared.length) continue;
+      if (box.getAttribute('role') !== 'tablist') {
+        box.setAttribute('role', 'tablist');
+        if (!box.hasAttribute('aria-label') && !box.hasAttribute('aria-labelledby')) box.setAttribute('aria-label', '视图切换');
+      }
+      (function (kids) {
+        kids.forEach(function (t, idx) {
+          if (t.getAttribute('role') !== 'tab') t.setAttribute('role', 'tab');
+          if (t.__qdTabKey) return;
+          t.__qdTabKey = 1;
+          t.addEventListener('keydown', function (e) {
+            var k = e.key, nxt = -1;
+            if (k === 'ArrowRight' || k === 'ArrowDown') nxt = (idx + 1) % kids.length;
+            else if (k === 'ArrowLeft' || k === 'ArrowUp') nxt = (idx - 1 + kids.length) % kids.length;
+            else if (k === 'Home') nxt = 0;
+            else if (k === 'End') nxt = kids.length - 1;
+            if (nxt < 0) return;
+            e.preventDefault();
+            kids[nxt].focus();
+            kids[nxt].click();
+          });
+        });
+        syncGroup(kids);
+        if (!box.__qdTabObs) {
+          box.__qdTabObs = 1;
+          new MutationObserver(function () { syncGroup(kids); })
+            .observe(box, { attributes: true, subtree: true, attributeFilter: ['class'] });
+        }
+        groups.push(kids);
+      })(kids);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', adopt);
+  else adopt();
+  setTimeout(adopt, 300);
+  setTimeout(function () { groups.forEach(syncGroup); }, 1200);
+  /* 结果表等标签栏常在拿到数据后才插入，迟到的节点也要接管 */
+  var timer = null;
+  new MutationObserver(function () {
+    if (timer) return;
+    timer = setTimeout(function () { timer = null; adopt(); }, 500);
+  }).observe(document.body, { childList: true, subtree: true });
+})();
+
 </script>
 </body>
 </html>

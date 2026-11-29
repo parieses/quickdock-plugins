@@ -42,8 +42,10 @@ function count(){
   var lines=s===''?0:s.split('\n').length;
   var paras=s.trim()===''?0:s.trim().split(/\n\s*\n/).filter(function(p){return p.trim()}).length;
   var bytes=new TextEncoder().encode(s).length;
-  var min=Math.max(1,Math.round(words/300));
-  var data=[['字符数',chars],['不含空格',charsNoSpace],['词数',words],['中文字',cjk],['行数',lines],['段落数',paras],['字节(UTF-8)',bytes],['阅读(分)',min],['空行',lines-(s.split(/\n/).filter(function(x){return x.trim()===''}).length)]];
+  var min=words===0?0:Math.max(1,Math.round(words/300));
+  // 空文本时 split('\n') 会得到 ['']，直接相减会把空行算成 -1
+  var blank=s===''?0:lines-s.split(/\n/).filter(function(x){return x.trim()===''}).length;
+  var data=[['字符数',chars],['不含空格',charsNoSpace],['词数',words],['中文字',cjk],['行数',lines],['段落数',paras],['字节(UTF-8)',bytes],['阅读(分)',min],['空行',blank]];
   statsEl.innerHTML=data.map(function(d){return '<div class="stat"><div class="n">'+d[1]+'</div><div class="l">'+d[0]+'</div></div>'}).join('');
   cnt.textContent=chars+' 字符 · '+words+' 词';
 }

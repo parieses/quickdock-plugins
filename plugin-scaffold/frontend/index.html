@@ -7,7 +7,10 @@
 <link rel="stylesheet" href="qd-theme.css">
 <link rel="stylesheet" href="components.css">
 <style>
-.app{display:flex;flex-direction:column;height:100%;box-sizing:border-box;gap:var(--sp-2);padding:var(--sp-3);overflow:auto}
+.app{display:flex;flex-direction:column;height:100%;box-sizing:border-box;overflow:hidden}
+/* 表单区独立滚动，底栏不再用 sticky 悬浮（sticky 会盖住「所需权限」与输出区） */
+.scroll{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--sp-3);margin-right:8px}
+.scroll::-webkit-scrollbar{width:6px}
 h3{margin:var(--sp-2) 0 0;font-size:var(--fs-md);color:var(--text-primary)}
 .row{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
 .row > label{flex:0 0 92px;font-size:var(--fs-sm);color:var(--text-secondary)}
@@ -16,13 +19,15 @@ input,select{flex:1;min-width:80px;padding:6px 9px;background:var(--bg-primary);
 input:focus-visible,select:focus-visible{border-color:var(--focus-border)}
 .chk{display:flex;align-items:center;gap:5px;font-size:var(--fs-sm);color:var(--text-secondary);cursor:pointer;user-select:none}
 .perms{display:flex;flex-wrap:wrap;gap:10px}
-.foot{display:flex;gap:var(--sp-2);align-items:center;position:sticky;bottom:0;background:var(--bg-secondary);padding-top:var(--sp-2)}
+.foot{display:flex;gap:var(--sp-2);align-items:center;flex:0 0 auto;background:var(--bg-secondary);border-top:1px solid var(--border);padding:var(--sp-2) var(--sp-3)}
 .hint{font-size:var(--fs-sm);color:var(--text-muted)}
-pre{flex:1;margin:0;padding:var(--sp-2);background:var(--bg-primary);border:1px solid var(--border);border-radius:var(--radius-lg);color:var(--text-primary);font-size:var(--fs-xs);line-height:1.5;max-height:200px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+pre{flex:0 0 auto;margin:0 var(--sp-3) var(--sp-3);padding:var(--sp-2);background:var(--bg-primary);border:1px solid var(--border);border-radius:var(--radius-lg);color:var(--text-primary);font-size:var(--fs-xs);line-height:1.5;max-height:104px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+pre:empty{display:none}
 </style>
 </head>
 <body>
 <div class="app">
+<div class="scroll">
   <h3 id="t-basic">基本信息</h3>
   <div class="row"><label id="t-repo">仓库根</label><div class="ctl">
     <input id="repo" placeholder="quickdock-plugins 仓库根目录">
@@ -61,6 +66,7 @@ pre{flex:1;margin:0;padding:var(--sp-2);background:var(--bg-primary);border:1px 
     <label class="chk"><input type="checkbox" id="integrate" checked>生成后自动接入仓库（登记图标 + 跑 gen_icons/gen_tables/gen_site）</label>
   </div></div>
 
+</div><!-- /.scroll -->
   <div class="foot">
     <button id="gen" class="btn">生成插件</button>
     <span class="spacer" style="flex:1"></span>
@@ -95,13 +101,23 @@ pre{flex:1;margin:0;padding:var(--sp-2);background:var(--bg-primary);border:1px 
     })
   }
 
+  // 宿主方法统一兜底：宿主未注入 qdHostCall 时不能直接抛错——
+  // 顶部一句未捕获的 ReferenceError 会中断整个脚本块，后面所有按钮的绑定都不执行，
+  // 表现成「每次点击都没反应」。
+  function hostCall(cmd, args){
+    if(typeof qdHostCall === 'function'){
+      try { return qdHostCall(cmd, args) } catch(e){ return Promise.reject(e) }
+    }
+    return Promise.resolve(null)
+  }
+
   // 仓库根持久化
-  qdHostCall('db.get',{key:'plugin-scaffold:repo'}).then(function(r){
+  hostCall('db.get',{key:'plugin-scaffold:repo'}).then(function(r){
     if(r && r.value){ $('repo').value=r.value; $('hint').textContent=L('已选择') }
   }).catch(function(){})
   $('pickRepo').addEventListener('click', async function(){
     var p = await qdPickFolder({ title:'选择 quickdock-plugins 仓库根目录' })
-    if(p){ $('repo').value=p; qdHostCall('db.set',{key:'plugin-scaffold:repo',value:p}); $('hint').textContent=L('已选择') }
+    if(p){ $('repo').value=p; hostCall('db.set',{key:'plugin-scaffold:repo',value:p}); $('hint').textContent=L('已选择') }
   })
 
   function b64(s){ return btoa(unescape(encodeURIComponent(s))) }
@@ -124,7 +140,7 @@ pre{flex:1;margin:0;padding:var(--sp-2);background:var(--bg-primary);border:1px 
     for (var i=0; i<2; i++){
       var prog = i===0 ? 'python3' : 'python'
       try {
-        var r = await qdHostCall('host.process.exec', { program: prog, args: args, timeout: 120000 })
+        var r = await hostCall('host.process.exec', { program: prog, args: args, timeout: 120000 })
         if (r && r.success) return r
         lastErr = (r && r.error) || 'exit'
       } catch(e){ lastErr = e && e.message || String(e) }

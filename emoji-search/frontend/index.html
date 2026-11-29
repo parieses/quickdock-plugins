@@ -14,7 +14,9 @@
 .em-cat{height:26px;padding:0 10px;border:1px solid transparent;border-radius:var(--radius-sm);background:transparent;color:var(--text-secondary);font-size: var(--fs-xs);cursor:pointer;font-family:inherit;white-space:nowrap}
 .em-cat:hover{color:var(--text-primary)}
 .em-cat.active{border-color:var(--accent);color:var(--accent);background:rgba(74,158,255,.08)}
-.em-empty{display:flex;align-items:center;justify-content:center;flex:1;color:var(--text-muted);font-size: var(--fs-md)}
+.em-empty{display:flex;align-items:center;justify-content:center;flex:1;color:var(--text-muted);font-size: var(--fs-md);text-align:center;padding:0 24px;line-height:1.7}
+/* 计数从搜索框里"分出来"：左侧一道分隔线 + 固定宽度右对齐，避免被看成输入框内容 */
+.em-count{padding-left:10px;border-left:1px solid var(--border);min-width:58px;text-align:right;font-variant-numeric:tabular-nums;flex-shrink:0}
 </style>
 <script>
 /* QuickDock sandbox 剪贴板桥接：iframe 内 navigator.clipboard 被 Permissions-Policy 禁用 */
@@ -27,7 +29,7 @@ window.copyViaHost=function(t,cb){var id='cp_'+(++window.__cpSeq),done=false;fun
 <div class="p-app" style="padding:8px;gap:8px">
   <div class="p-toolbar" style="border:none;padding:0;gap:8px;background:transparent;flex-wrap:nowrap">
     <input type="text" id="searchInput" class="input" style="flex:1;height:34px;font-size: var(--fs-lg)" placeholder="搜索 Emoji，如 smile、heart、food…" autofocus spellcheck="false">
-    <span class="p-muted" id="countLabel">0</span>
+    <span class="p-muted em-count" id="countLabel">0</span>
   </div>
   <div class="em-cats" id="catBar"></div>
   <div class="em-grid" id="emojiGrid"><div class="em-empty">加载中…</div></div>
@@ -49,17 +51,44 @@ emojiDesc['smile']=0x1f604;emojiDesc['happy']=0x1f60a;emojiDesc['grin']=0x1f601;
 function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 function renderCats(){var bar=document.getElementById('catBar');bar.innerHTML=categories.map(function(c){return'<button class="em-cat'+(c===activeCat?' active':'')+'" data-cat="'+escapeHtml(c)+'">'+escapeHtml(c)+'</button>'}).join('')}
 function rnd(cps){return eF.apply(null,cps)}
+
+/* 本机字体是否具备该 emoji 的字形。
+   做法：canvas 上分别画「待测字符」和 U+FFFF（未分配码点，一定是 .notdef 方块），
+   两者像素完全一致说明本机没有字形 —— 直接渲染就是用户看到的「豆腐块」。
+   Win10 自带的 Segoe UI Emoji 缺 Unicode 13+ 的一批码点，网格里会散落十几个空框，
+   所以在渲染前过滤掉，而不是让用户对着方框猜。 */
+var _glyphCache={},_gcCanvas=null
+function glyphOk(str){
+  if(_glyphCache[str]!==undefined) return _glyphCache[str]
+  try{
+    if(!_gcCanvas){_gcCanvas=document.createElement('canvas');_gcCanvas.width=_gcCanvas.height=20}
+    var x=_gcCanvas.getContext('2d',{willReadFrequently:true})
+    x.clearRect(0,0,20,20)
+    x.font='16px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'
+    x.textBaseline='top'
+    x.fillText(str,0,0)
+    var a=x.getImageData(0,0,20,20).data
+    x.clearRect(0,0,20,20)
+    x.fillText('\uFFFF',0,0)
+    var b=x.getImageData(0,0,20,20).data
+    for(var i=0;i<a.length;i+=4){
+      if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3]) return _glyphCache[str]=true
+    }
+    return _glyphCache[str]=false
+  }catch(e){ return _glyphCache[str]=true }
+}
 function renderEmojis(){var grid=document.getElementById('emojiGrid'),q=document.getElementById('searchInput').value.trim().toLowerCase(),ct=document.getElementById('countLabel')
   if(q){
     var items=[];for(var c in emojiData){for(var i=0;i<emojiData[c].length;i++){items.push({g:emojiData[c][i],cat:c})}}
     items=items.filter(function(it){var s=rnd(it.g).toLowerCase(),desc='';for(var k in emojiDesc){if(emojiDesc[k]===it.g[0]){desc=k;break}};return s.indexOf(q)>=0||desc.indexOf(q)>=0||it.cat.indexOf(q)>=0})
-    if(items.length===0){grid.innerHTML='<div class="em-empty">未找到匹配的 Emoji</div>';ct.textContent='0';return}
-    grid.innerHTML=items.map(function(it){return '<div class="em-item" data-cps="'+it.g.join(',')+'">'+rnd(it.g)+'</div>'}).join('');ct.textContent=items.length
+    items=items.filter(function(it){return glyphOk(rnd(it.g))})
+    if(items.length===0){grid.innerHTML='<div class="em-empty">未找到匹配的 Emoji<br><span class="p-muted">较新的 Emoji 若本机字体不支持，会自动隐藏</span></div>';ct.textContent='0 个';return}
+    grid.innerHTML=items.map(function(it){return '<div class="em-item" data-cps="'+it.g.join(',')+'">'+rnd(it.g)+'</div>'}).join('');ct.textContent=items.length+' 个'
   }else{
-    var html=''
+    var html='',n=0
     for(var ci=0;ci<catKeys.length;ci++){var cat=catKeys[ci];if(activeCat!=='全部'&&cat!==activeCat)continue;var list=emojiData[cat];if(!list)continue
-      for(var ei=0;ei<list.length;ei++){html+='<div class="em-item" data-cps="'+list[ei].join(',')+'">'+rnd(list[ei])+'</div>'}}
-    grid.innerHTML = html||'<div class="em-empty">无 Emoji</div>';ct.textContent=html.split('</div>').length-1
+      for(var ei=0;ei<list.length;ei++){if(!glyphOk(rnd(list[ei])))continue;html+='<div class="em-item" data-cps="'+list[ei].join(',')+'">'+rnd(list[ei])+'</div>';n++}}
+    grid.innerHTML = html||'<div class="em-empty">本机字体没有可显示的 Emoji</div>';ct.textContent=n+' 个'
   }
 }
 function copyEmoji(el){var cps=(el.getAttribute('data-cps')||'').split(',').map(Number);window.copyViaHost(eF.apply(null,cps),function(ok){if(ok){el.classList.add('copied');setTimeout(function(){el.classList.remove('copied')},800)}})}

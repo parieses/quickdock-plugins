@@ -39,12 +39,12 @@ tr:hover td{background:var(--bg-hover)}
 .g-B{background:var(--accent-soft);color:var(--accent)}
 .g-C{background:var(--warning-soft);color:var(--warning)}
 .g-D{background:#f97316;color:#fff}
-.g-F{background:var(--danger);color:#fff}
+.g-F{background:var(--danger-solid);color:#fff}
 .find{display:flex;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius);margin-bottom:8px;background:var(--bg-secondary)}
 .find-status{font-size: var(--fs-xs);font-weight:700;padding:2px 8px;border-radius:var(--radius-pill);min-width:44px;text-align:center;height:fit-content}
 .fs-pass{background:var(--success-soft);color:var(--success)}
 .fs-warn{background:var(--warning-soft);color:var(--warning)}
-.fs-fail{background:var(--danger);color:#fff}
+.fs-fail{background:var(--danger-solid);color:#fff}
 .fs-info{background:var(--bg-tertiary);color:var(--text-secondary)}
 .find-body{flex:1}
 .find-title{font-size:var(--fs-sm);font-weight:var(--fw-semibold);color:var(--text-primary)}
@@ -58,6 +58,7 @@ select.input{flex:0 0 auto;min-width:auto}
 
 /* HTTP 状态码卡片 */
 .st-toolbar{display:flex;align-items:center;gap:6px;padding:8px 10px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:var(--radius);flex-shrink:0}
+  .st-filter-label{font-size:var(--fs-xs);color:var(--text-muted);white-space:nowrap;margin-right:2px}
 .st-grid{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
 .st-card{flex:1 1 calc(25% - 5px);min-width:0;border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;background:var(--bg-secondary);cursor:pointer;transition:border-color .15s,background .15s;box-sizing:border-box}
 .st-card:hover{background:var(--bg-hover);border-color:var(--accent)}
@@ -170,6 +171,7 @@ select.input{flex:0 0 auto;min-width:auto}
     <div class="pane" id="pane-status">
       <div class="st-toolbar">
         <input type="text" id="st-search" class="input" placeholder="搜索状态码或关键词 (如 404, not found)" spellcheck="false">
+        <span class="st-filter-label">筛选</span>
         <div class="tabs-sm" id="st-tabs" style="margin-left:0"></div>
       </div>
       <div class="st-grid" id="st-grid"></div>
@@ -431,6 +433,90 @@ function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;
 
   setLang()
 })()
+</script>
+<script>
+/* a11y-tabs：给标签栏补 role/aria-selected 与方向键切换。
+   插件标签栏类名不统一（.tabs/.p-tabs/.nt-tabs/.rtab/.side-tab/.cmp-tab…），
+   这里按结构识别：容器的直接子元素里，若 ≥2 个的 class 以 tab 结尾或以 tab- 开头，
+   且这些子元素共享同一个 tab 类名，则该容器视为标签栏。 */
+(function () {
+  if (window.__qdA11yTabs) return;
+  window.__qdA11yTabs = 1;
+  var SKIP = { 'tab-content': 1, 'tab-panel': 1, 'tab-pane': 1, 'tab-body': 1, 'tab-icon': 1, 'tab-badge': 1 };
+  var groups = [];
+  function tokens(el) { return (el.getAttribute('class') || '').trim().split(/\s+/).filter(Boolean); }
+  function tabTokens(el) {
+    return tokens(el).filter(function (c) {
+      if (SKIP[c]) return false;
+      return /(^|-)tab$/.test(c) || /^tab-/.test(c);
+    });
+  }
+  function syncGroup(kids) {
+    var onIdx = -1;
+    for (var i = 0; i < kids.length; i++) {
+      if (/\b(active|is-on|selected|on)\b/.test(kids[i].getAttribute('class') || '')) { onIdx = i; break; }
+    }
+    for (var j = 0; j < kids.length; j++) {
+      kids[j].setAttribute('aria-selected', j === onIdx ? 'true' : 'false');
+      kids[j].setAttribute('tabindex', (onIdx === -1 ? j === 0 : j === onIdx) ? '0' : '-1');
+    }
+  }
+  function adopt() {
+    var all = document.querySelectorAll('body *');
+    for (var i = 0; i < all.length; i++) {
+      var box = all[i];
+      if (tabTokens(box).length) continue;
+      var ch = box.children, kids = [], shared = null;
+      for (var j = 0; j < ch.length; j++) {
+        var tk = tabTokens(ch[j]);
+        if (!tk.length) continue;
+        kids.push(ch[j]);
+        shared = shared ? shared.filter(function (x) { return tk.indexOf(x) >= 0; }) : tk;
+      }
+      if (kids.length < 2 || kids.length > 24 || !shared || !shared.length) continue;
+      if (box.getAttribute('role') !== 'tablist') {
+        box.setAttribute('role', 'tablist');
+        if (!box.hasAttribute('aria-label') && !box.hasAttribute('aria-labelledby')) box.setAttribute('aria-label', '视图切换');
+      }
+      (function (kids) {
+        kids.forEach(function (t, idx) {
+          if (t.getAttribute('role') !== 'tab') t.setAttribute('role', 'tab');
+          if (t.__qdTabKey) return;
+          t.__qdTabKey = 1;
+          t.addEventListener('keydown', function (e) {
+            var k = e.key, nxt = -1;
+            if (k === 'ArrowRight' || k === 'ArrowDown') nxt = (idx + 1) % kids.length;
+            else if (k === 'ArrowLeft' || k === 'ArrowUp') nxt = (idx - 1 + kids.length) % kids.length;
+            else if (k === 'Home') nxt = 0;
+            else if (k === 'End') nxt = kids.length - 1;
+            if (nxt < 0) return;
+            e.preventDefault();
+            kids[nxt].focus();
+            kids[nxt].click();
+          });
+        });
+        syncGroup(kids);
+        if (!box.__qdTabObs) {
+          box.__qdTabObs = 1;
+          new MutationObserver(function () { syncGroup(kids); })
+            .observe(box, { attributes: true, subtree: true, attributeFilter: ['class'] });
+        }
+        groups.push(kids);
+      })(kids);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', adopt);
+  else adopt();
+  setTimeout(adopt, 300);
+  setTimeout(function () { groups.forEach(syncGroup); }, 1200);
+  /* 结果表等标签栏常在拿到数据后才插入，迟到的节点也要接管 */
+  var timer = null;
+  new MutationObserver(function () {
+    if (timer) return;
+    timer = setTimeout(function () { timer = null; adopt(); }, 500);
+  }).observe(document.body, { childList: true, subtree: true });
+})();
+
 </script>
 </body>
 </html>

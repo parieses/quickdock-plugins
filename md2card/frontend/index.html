@@ -17,12 +17,14 @@
       <button type="button" class="seg-btn" data-mode="text">文字</button>
     </div>
 
+    <span class="tb-div"></span>
     <span class="p-label">主题</span>
     <select id="selTheme" class="select" style="width:auto"></select>
 
     <span class="p-label tpl-label">模板</span>
     <select id="selTemplate" class="select tpl-label" style="width:auto"></select>
 
+    <span class="tb-div"></span>
     <span class="p-label">尺寸</span>
     <select id="selSize" class="select" style="width:auto">
       <option value="free">自由</option>
@@ -43,33 +45,8 @@
       <option value="900">900</option>
     </select>
 
-    <span class="p-label">字号</span>
-    <select id="selFont" class="select" style="width:auto">
-      <option value="14">14</option>
-      <option value="15">15</option>
-      <option value="16" selected>16</option>
-      <option value="17">17</option>
-      <option value="18">18</option>
-    </select>
-
-    <span class="p-label">字体</span>
-    <select id="selCardFont" class="select" style="width:auto">
-      <option value="">系统默认</option>
-      <option value="'Microsoft YaHei', 'PingFang SC', sans-serif">微软雅黑</option>
-      <option value="'PingFang SC', 'Microsoft YaHei', sans-serif">苹方</option>
-      <option value="'Hiragino Sans GB', 'Microsoft YaHei', sans-serif">黑体</option>
-      <option value="Georgia, 'Songti SC', 'SimSun', serif">宋体 / 衬线</option>
-      <option value="'KaiTi', 'STKaiti', serif">楷体</option>
-      <option value="'DengXian', 'Microsoft YaHei', sans-serif">等线</option>
-    </select>
-
-    <span class="p-label">背景</span>
-    <button type="button" class="btn" id="btnBg">背景图</button>
-    <button type="button" class="btn hide" id="btnBgClear">清除背景</button>
-    <input type="file" id="bgInput" accept="image/*" hidden>
-    <label class="chk" title="调节背景图上的遮罩强度，提升文字可读性"><span>遮罩</span><input type="range" id="rngOverlay" min="0" max="80" value="28" style="width:64px;vertical-align:middle"></label>
-
-    <button type="button" class="btn" id="btnAdv">外观 ▾</button>
+    <span class="tb-div"></span>
+    <button type="button" class="btn" id="btnAdv" aria-expanded="false" aria-controls="advPanel">外观 ▾</button>
 
     <label class="chk"><input type="checkbox" id="chkPaginate" checked><span>自动分页</span></label>
     <label class="chk"><input type="checkbox" id="chkFooter"><span>页脚</span></label>
@@ -89,11 +66,51 @@
       <div class="drop-hint" id="dropHint">松开把图片放入卡片</div>
     </div>
     <div class="pane-preview" id="preview">
-      <div class="md-stage" id="stage"></div>
+      <div class="prev-meta" id="prevMeta">预览</div>
+      <div class="preview-scroll" id="previewScroll">
+        <div class="md-stage" id="stage"></div>
+      </div>
     </div>
 
     <!-- 外观 / 自定义主题：预览右侧竖向侧栏，点「外观 ▾」展开 -->
     <aside class="adv-panel hide" id="advPanel">
+      <div class="adv-group-title">版式</div>
+      <div class="adv-row">
+        <span class="adv-label">字号</span>
+        <select id="selFont" class="select">
+          <option value="14">14</option>
+          <option value="15">15</option>
+          <option value="16" selected>16</option>
+          <option value="17">17</option>
+          <option value="18">18</option>
+        </select>
+      </div>
+      <div class="adv-row">
+        <span class="adv-label">字体</span>
+        <select id="selCardFont" class="select">
+          <option value="">系统默认</option>
+          <option value="'Microsoft YaHei', 'PingFang SC', sans-serif">微软雅黑</option>
+          <option value="'PingFang SC', 'Microsoft YaHei', sans-serif">苹方</option>
+          <option value="'Hiragino Sans GB', 'Microsoft YaHei', sans-serif">黑体</option>
+          <option value="Georgia, 'Songti SC', 'SimSun', serif">宋体 / 衬线</option>
+          <option value="'KaiTi', 'STKaiti', serif">楷体</option>
+          <option value="'DengXian', 'Microsoft YaHei', sans-serif">等线</option>
+        </select>
+      </div>
+      <div class="adv-group-title">背景</div>
+      <div class="adv-row">
+        <span class="adv-label">背景图</span>
+        <div class="adv-inline">
+          <button type="button" class="btn" id="btnBg">选择图片</button>
+          <button type="button" class="btn hide" id="btnBgClear">清除</button>
+        </div>
+        <input type="file" id="bgInput" accept="image/*" hidden>
+      </div>
+      <div class="adv-row">
+        <span class="adv-label">遮罩</span>
+        <input type="range" id="rngOverlay" min="0" max="80" value="28" title="调节背景图上的遮罩强度，提升文字可读性">
+      </div>
+      <div class="adv-group-title">卡片</div>
       <div class="adv-row">
         <span class="adv-label">圆角</span>
         <input type="range" id="rngRound" min="0" max="48" value="16">

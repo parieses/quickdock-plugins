@@ -12,7 +12,8 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  max-width: 408px;
+  /* 与棋盘同宽（9×44 + 3px 边框 ×2 = 402），否则数字盘比棋盘宽 6px、左边缘错开 */
+  max-width: 402px;
 }
 .sd-title { font-size: 22px; font-weight: 800; color: var(--accent); }
 .sd-diff { margin-left: auto; }

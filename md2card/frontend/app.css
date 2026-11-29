@@ -7,6 +7,9 @@
   border-bottom: 1px solid var(--border); flex-shrink: 0;
 }
 .toolbar .p-label { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+/* 分组竖线：把「模式 / 主题模板 / 尺寸宽度 / 外观」四类控件在视觉上切开，
+   避免十几个控件挤成一排时用户分不清哪个管什么 */
+.tb-div { width: 1px; height: 18px; background: var(--border); margin: 0 2px; flex: 0 0 auto; }
 .chk { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-secondary); cursor: pointer; user-select: none; }
 .hide { display: none !important; }
 
@@ -14,7 +17,7 @@
 .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .seg-btn { border: none; background: transparent; color: var(--text-secondary); font-size: 12px; padding: 5px 12px; cursor: pointer; transition: background .12s; }
 .seg-btn:hover { background: var(--bg-hover); }
-.seg-btn.active { background: var(--accent); color: #fff; }
+.seg-btn.active { background: var(--accent-solid); color: #fff; }
 /* 文字模式下才显示模板 */
 .toolbar.hide-template #selTemplate,
 .toolbar.hide-template .tpl-label { display: none; }
@@ -30,11 +33,18 @@
 .md-editor:focus { border-color: var(--focus-border); }
 
 .pane-preview {
-  flex: 1; min-width: 0; overflow: auto; background: var(--bg-primary);
-  display: flex; flex-direction: column; align-items: center;
-  padding: 24px; gap: 24px;
+  flex: 1; min-width: 0; background: var(--bg-primary);
+  display: flex; flex-direction: column; overflow: hidden;
 }
-.md-stage { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 24px; background: transparent; }
+/* 预览状态条：常驻顶部，明确告诉用户「这里是缩放预览、导出尺寸是多少」，
+   避免把被裁断的预览误当成导出结果 */
+.prev-meta {
+  flex: 0 0 auto; padding: 5px 12px; font-size: 11px; color: var(--text-muted);
+  background: var(--bg-secondary); border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.preview-scroll { flex: 1; min-height: 0; overflow: auto; padding: 24px; display: flex; flex-direction: column; align-items: flex-start; }
+.md-stage { display: flex; flex-direction: column; align-items: center; gap: 24px; background: transparent; }
 
 /* ===== 卡片 ===== */
 .md-card {
@@ -364,6 +374,9 @@
   border-left: 1px solid var(--border);
 }
 .adv-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.adv-group-title { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .6px; padding-bottom: 2px; border-bottom: 1px solid var(--border); }
+.adv-inline { display: flex; gap: 6px; flex: 1; min-width: 0; }
+.adv-inline .btn { flex: 1; min-width: 0; }
 .adv-label { font-size: 12px; color: var(--text-muted); white-space: nowrap; flex: 0 0 auto; }
 .adv-row input[type=range] { flex: 1; min-width: 0; }
 .adv-row .text-in, .adv-row .select { flex: 1; min-width: 0; }

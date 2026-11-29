@@ -57,9 +57,10 @@
   cursor: pointer;
 }
 .cs-theme.is-active {
-  background: var(--violet, #916aff);
+  /* 选中态是白字实心填充，底色要比品牌紫 #916aff 更深：白字 5.07:1（原 3.68 不达 AA） */
+  background: #7a53e0;
   color: #fff;
-  border-color: var(--violet, #916aff);
+  border-color: #7a53e0;
 }
 
 .cs-canvas {

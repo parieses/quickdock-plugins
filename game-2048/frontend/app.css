@@ -6,6 +6,9 @@
   box-sizing: border-box;
   padding: 18px 16px;
   gap: 14px;
+  /* 棋盘是正方形（宽度推高度），520×600 窗口里 460px 宽会让整列高 ~648px，
+     底部被窗口裁掉。上限跟着视口高度走，顶栏 / 状态栏 / 棋盘宽度统一收敛。 */
+  --board-max: min(460px, calc(100vh - 200px));
 }
 
 .g-head {
@@ -13,7 +16,7 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  max-width: 460px;
+  max-width: var(--board-max);
 }
 .g-title {
   font-size: 40px;
@@ -39,14 +42,14 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  max-width: 460px;
+  max-width: var(--board-max);
 }
 .g-tip { font-size: var(--fs-sm); color: var(--text-muted); }
 
 .g-board {
   position: relative;
   width: 100%;
-  max-width: 460px;
+  max-width: var(--board-max);
 }
 .g-grid {
   display: grid;

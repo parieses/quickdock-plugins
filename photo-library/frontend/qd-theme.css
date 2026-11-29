@@ -15,9 +15,9 @@
   /* ===== 文字 ===== */
   --text-primary: #e8ecf4;
   --text-secondary: #a3acbb;
-  --text-muted: #74808f;
-  --text-disabled: #59616e;
-  --text-placeholder: #59616e; /* 宿主无独立 placeholder 令牌，与 disabled 同值 */
+  --text-muted: #868f9e;
+  --text-disabled: #7e8898;
+  --text-placeholder: #7e8898; /* 宿主无独立 placeholder 令牌，与 disabled 同值 */
 
   /* ===== 描边 ===== */
   --border: #232936;
@@ -27,12 +27,15 @@
 
   /* ===== 品牌 / 状态 ===== */
   --accent: #5b8cff;
+  --accent-solid: #3f6fe6;
+  --accent-solid-hover: #3563d8;
   --accent-hover: #4a7af0;
   --accent-soft: rgba(91, 140, 255, 0.085);
   --accent-line: rgba(91, 140, 255, 0.45); /* 对应宿主 --color-accent-border-strong */
   --success: #22c55e;
   --success-soft: rgba(34, 197, 94, 0.12);
-  --danger: #ef4444;
+  --danger: #f87171;
+  --danger-solid: #b91c1c;
   --danger-soft: rgba(239, 68, 68, 0.12);
   --warning: #f59e0b;
   --warning-soft: rgba(245, 158, 11, 0.12);
@@ -113,21 +116,24 @@ html[data-theme="light"] {
 
   --text-primary: #1a1f27;
   --text-secondary: #525b68;
-  --text-muted: #6e7683;
-  --text-disabled: #9aa2ae;
-  --text-placeholder: #9aa2ae;
+  --text-muted: #5f6773;
+  --text-disabled: #6a7280;
+  --text-placeholder: #6a7280;
 
   --border: #dde1e8;
   --border-strong: #c9cfd9;
   --focus-border: #a8b2c0;
 
   --accent: #5b8cff;
+  --accent-solid: #3f6fe6;
+  --accent-solid-hover: #3563d8;
   --accent-hover: #4a7af0;
   --accent-soft: rgba(91, 140, 255, 0.075);
   --accent-line: rgba(91, 140, 255, 0.5);
   --success: #22c55e;
   --success-soft: rgba(34, 197, 94, 0.12);
-  --danger: #ef4444;
+  --danger: #b91c1c;
+  --danger-solid: #b91c1c;
   --danger-soft: rgba(239, 68, 68, 0.10);
   --warning: #f59e0b;
   --warning-soft: rgba(245, 158, 11, 0.14);
@@ -200,8 +206,8 @@ html[data-backdrop] #app { background: transparent; }
 .p-btn:hover { background: var(--bg-hover); border-color: var(--border-strong); }
 .p-btn:active { background: var(--bg-active); }
 .p-btn:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
-.p-btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-.p-btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.p-btn-primary { background: var(--accent-solid); color: #fff; border-color: var(--accent-solid); }
+.p-btn-primary:hover { background: var(--accent-solid-hover); border-color: var(--accent-solid-hover); }
 .p-btn-sm { height: 26px; padding: 0 10px; font-size: var(--fs-xs); }
 .p-btn:disabled, .p-btn[disabled] { opacity: 0.5; cursor: not-allowed; }
 

@@ -17,8 +17,13 @@ body{margin:0}
 .safe{color:#35c268}
 .danger{color:var(--danger)}
 .breach{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;background:var(--bg-tertiary);border-radius:var(--radius);font-size: var(--fs-sm)}
-#msg{font-size: var(--fs-sm);color:var(--danger);min-height:14px}
+#msg{font-size: var(--fs-sm);color:var(--text-secondary);min-height:14px}
+#msg.err{color:var(--danger)}
 .hint{font-size: var(--fs-xs);color:var(--text-muted);line-height:1.5}
+.es-box{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;margin-top:12px;border:1px dashed var(--border-strong);border-radius:var(--radius-lg);text-align:center;padding:22px 16px}
+.es-icon{width:42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:var(--radius-md);background:var(--bg-tertiary);border:1px solid var(--border);font-size:20px;color:var(--text-secondary)}
+.es-title{font-size:var(--fs-md);font-weight:var(--fw-semibold);color:var(--text-secondary)}
+.es-hint{font-size:var(--fs-sm);color:var(--text-muted);line-height:1.7;max-width:42em}
 </style>
 </head>
 <body>
@@ -41,18 +46,114 @@ body{margin:0}
     <button class="btn btn-primary" id="emgo">检查</button>
   </div>
   <div id="msg"></div>
-  <div class="list" id="list"></div>
+  <div class="list" id="list">
+    <div class="empty-state es-box">
+      <div class="es-icon">⚿</div>
+      <div class="es-title">检查密码或邮箱是否已经泄露</div>
+      <div class="es-hint">「密码检查」用 HIBP k-匿名性比对，密码原文不出本机；<br>「邮箱检查」需要一枚免费申请的 HIBP API Key。</div>
+    </div>
+  </div>
 </div>
 <script>
 window.__cpSeq=0;
 window.copyViaHost=function(t,cb){var id='cp_'+(++window.__cpSeq),done=false;function onMsg(e){var d=e&&e.data;if(d&&d.type==='plugin:copy-result'&&d.id===id){done=true;window.removeEventListener('message',onMsg);cb&&cb(!!d.ok)}}window.addEventListener('message',onMsg);parent.postMessage({type:'plugin:copy',id:id,text:t},'*');setTimeout(function(){if(!done)window.removeEventListener('message',onMsg)},300)};
 window.__qdNativeBound=true;(function(){var seq=0,pend={};window.pluginExec=function(c,i){return new Promise(function(res,rej){var id='qd_'+(++seq);pend[id]={res:res,rej:rej};parent.postMessage({type:'plugin:execute',id:id,command:c,input:i||{}},'*')})};window.addEventListener('message',function(e){var d=e.data;if(!d||d.type!=='plugin:result'||!d.id||!pend[d.id])return;var p=pend[d.id];delete pend[d.id];if(d.error)p.rej(new Error(typeof d.error==='string'?d.error:(d.error.message||'error')));else p.res(d.data||{})})})();
-document.querySelectorAll('.tab').forEach(function(t){t.onclick=function(){document.querySelectorAll('.tab').forEach(function(x){x.classList.remove('active')});document.querySelectorAll('.block').forEach(function(x){x.classList.remove('on')});t.classList.add('on');document.getElementById('b-'+t.dataset.t).classList.add('on')}});
+document.querySelectorAll('.tab').forEach(function(t){t.onclick=function(){document.querySelectorAll('.tab').forEach(function(x){x.classList.remove('active')});document.querySelectorAll('.block').forEach(function(x){x.classList.remove('on')});t.classList.add('active');document.getElementById('b-'+t.dataset.t).classList.add('on')}});
 function show(msg,cls){var l=document.getElementById('list');var d=document.createElement('div');d.className='result '+(cls||'');d.textContent=msg;l.innerHTML='';l.appendChild(d)}
 function breachesHtml(arr){var l=document.getElementById('list');l.innerHTML='';if(!arr.length){show('未发现该邮箱的泄露记录 ✅','safe');return}var h=document.createElement('div');h.className='result danger';h.textContent='该邮箱出现在 '+arr.length+' 次泄露中：';l.appendChild(h);arr.forEach(function(b){var el=document.createElement('div');el.className='breach';el.innerHTML='<span>'+b.Name+'</span><span>'+(b.BreachDate||'')+'</span>';l.appendChild(el)})}
 document.getElementById('pwgo').onclick=function(){var pw=document.getElementById('pw').value;if(!pw){document.getElementById('msg').textContent='请输入密码';return}document.getElementById('msg').textContent='查询中…';pluginExec('breach-password',{password:pw}).then(function(data){var d=typeof data==='string'?JSON.parse(data):data;if(d.error){document.getElementById('msg').textContent=d.error.message;return}document.getElementById('msg').textContent='';if(d.breached)show('⚠️ 该密码已在泄露库中出现 '+d.count+' 次，请立即更换！','danger');else show('✅ 未发现该密码的泄露记录（基于 HIBP 已知库）','safe')}).catch(function(e){document.getElementById('msg').textContent='查询失败: '+(e.message||e)})};
 document.getElementById('emgo').onclick=function(){var em=document.getElementById('em').value,key=document.getElementById('key').value;if(!em){document.getElementById('msg').textContent='请输入邮箱';return}document.getElementById('msg').textContent='查询中…';pluginExec('breach-email',{email:em,apiKey:key}).then(function(data){var d=typeof data==='string'?JSON.parse(data):data;if(d.error){document.getElementById('msg').textContent=d.error.message;return}document.getElementById('msg').textContent='';breachesHtml(d.breaches||[])}).catch(function(e){document.getElementById('msg').textContent='查询失败: '+(e.message||e)})};
 </script>
 
+<script>
+/* a11y-tabs：给标签栏补 role/aria-selected 与方向键切换。
+   插件标签栏类名不统一（.tabs/.p-tabs/.nt-tabs/.rtab/.side-tab/.cmp-tab…），
+   这里按结构识别：容器的直接子元素里，若 ≥2 个的 class 以 tab 结尾或以 tab- 开头，
+   且这些子元素共享同一个 tab 类名，则该容器视为标签栏。 */
+(function () {
+  if (window.__qdA11yTabs) return;
+  window.__qdA11yTabs = 1;
+  var SKIP = { 'tab-content': 1, 'tab-panel': 1, 'tab-pane': 1, 'tab-body': 1, 'tab-icon': 1, 'tab-badge': 1 };
+  var groups = [];
+  function tokens(el) { return (el.getAttribute('class') || '').trim().split(/\s+/).filter(Boolean); }
+  function tabTokens(el) {
+    return tokens(el).filter(function (c) {
+      if (SKIP[c]) return false;
+      return /(^|-)tab$/.test(c) || /^tab-/.test(c);
+    });
+  }
+  function syncGroup(kids) {
+    var onIdx = -1;
+    for (var i = 0; i < kids.length; i++) {
+      if (/\b(active|is-on|selected|on)\b/.test(kids[i].getAttribute('class') || '')) { onIdx = i; break; }
+    }
+    for (var j = 0; j < kids.length; j++) {
+      kids[j].setAttribute('aria-selected', j === onIdx ? 'true' : 'false');
+      kids[j].setAttribute('tabindex', (onIdx === -1 ? j === 0 : j === onIdx) ? '0' : '-1');
+    }
+  }
+  function adopt() {
+    var all = document.querySelectorAll('body *');
+    for (var i = 0; i < all.length; i++) {
+      var box = all[i];
+      if (tabTokens(box).length) continue;
+      var ch = box.children, kids = [], shared = null;
+      for (var j = 0; j < ch.length; j++) {
+        var tk = tabTokens(ch[j]);
+        if (!tk.length) continue;
+        kids.push(ch[j]);
+        shared = shared ? shared.filter(function (x) { return tk.indexOf(x) >= 0; }) : tk;
+      }
+      if (kids.length < 2 || kids.length > 24 || !shared || !shared.length) continue;
+      if (box.getAttribute('role') !== 'tablist') {
+        box.setAttribute('role', 'tablist');
+        if (!box.hasAttribute('aria-label') && !box.hasAttribute('aria-labelledby')) box.setAttribute('aria-label', '视图切换');
+      }
+      (function (kids) {
+        kids.forEach(function (t, idx) {
+          if (t.getAttribute('role') !== 'tab') t.setAttribute('role', 'tab');
+          if (t.__qdTabKey) return;
+          t.__qdTabKey = 1;
+          t.addEventListener('keydown', function (e) {
+            var k = e.key, nxt = -1;
+            if (k === 'ArrowRight' || k === 'ArrowDown') nxt = (idx + 1) % kids.length;
+            else if (k === 'ArrowLeft' || k === 'ArrowUp') nxt = (idx - 1 + kids.length) % kids.length;
+            else if (k === 'Home') nxt = 0;
+            else if (k === 'End') nxt = kids.length - 1;
+            if (nxt < 0) return;
+            e.preventDefault();
+            kids[nxt].focus();
+            kids[nxt].click();
+          });
+        });
+        syncGroup(kids);
+        if (!box.__qdTabObs) {
+          box.__qdTabObs = 1;
+          new MutationObserver(function () { syncGroup(kids); })
+            .observe(box, { attributes: true, subtree: true, attributeFilter: ['class'] });
+        }
+        groups.push(kids);
+      })(kids);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', adopt);
+  else adopt();
+  setTimeout(adopt, 300);
+  setTimeout(function () { groups.forEach(syncGroup); }, 1200);
+  /* 结果表等标签栏常在拿到数据后才插入，迟到的节点也要接管 */
+  var timer = null;
+  new MutationObserver(function () {
+    if (timer) return;
+    timer = setTimeout(function () { timer = null; adopt(); }, 500);
+  }).observe(document.body, { childList: true, subtree: true });
+})();
+
+</script>
+<script>
+/* 状态行默认中性色：只有出现失败类文案才转红，避免"查询中…"看着像报错 */
+(function(){var m=document.getElementById('msg');if(!m)return;
+  function upd(){var t=m.textContent||'';m.classList.toggle('err',/失败|错误|超时|异常|不可用|无权限/.test(t))}
+  new MutationObserver(upd).observe(m,{childList:true,characterData:true,subtree:true});upd()})();
+</script>
 </body>
 </html>

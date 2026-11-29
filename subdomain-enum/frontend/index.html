@@ -46,7 +46,7 @@ tr:hover td{background:var(--bg-hover)}
     <input id="filter" class="input" style="flex:0 0 180px" placeholder="过滤…" spellcheck="false">
     <label class="chk"><input id="onlyAlive" type="checkbox"><span id="t-alive">仅看可解析</span></label>
     <span style="flex:1"></span>
-    <button id="btnCopy" class="btn">复制全部</button>
+    <button id="btnCopy" class="btn" disabled title="有结果后可复制">复制全部</button>
     <span id="status" class="hint"></span>
   </div>
   <div class="srcbar" id="srcbar"></div>
@@ -185,10 +185,14 @@ function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;
         '</tr>'
     }
     tbody.innerHTML = html
+    // 没有结果时「复制全部」置灰，避免点了没反应
+    var cb = el('btnCopy')
+    if (cb) cb.disabled = !all.length
   }
 
   function setRunning(v){
     running = v
+    var cb0 = el('btnCopy'); if (cb0) cb0.disabled = !all.length
     var b = el('btnGo')
     b.textContent = v ? L('停止') : L('开始')
     b.className = v ? 'btn btn-danger' : 'btn btn-primary'

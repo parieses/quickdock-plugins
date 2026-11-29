@@ -28,7 +28,7 @@ textarea.p-input{height:auto;min-height:64px;padding:8px 10px;line-height:1.5;re
 /* 分段控件 */
 .seg{display:inline-flex;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
 .seg button{flex:1;height:30px;padding:0 14px;border:none;background:var(--bg-tertiary);color:var(--text-secondary);font-size:var(--fs-sm);cursor:pointer}
-.seg button.active{background:var(--accent);color:#fff}
+.seg button.active{background:var(--accent-solid);color:#fff}
 .seg button+button{border-left:1px solid var(--border)}
 
 /* 统计卡片 */
@@ -54,6 +54,9 @@ textarea.p-input{height:auto;min-height:64px;padding:8px 10px;line-height:1.5;re
 .chart-title{font-size:var(--fs-xs);color:var(--text-muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
 .chart-title .p-spacer{flex:1}
 canvas{display:block;width:100%}
+.chart-wrap{position:relative}
+.chart-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:var(--fs-xs);color:var(--text-muted);pointer-events:none}
+.chart-wrap.has-data .chart-empty{display:none}
 #histCanvas{height:140px}
 #sparkCanvas{height:90px}
 
@@ -175,11 +178,11 @@ canvas{display:block;width:100%}
       <div class="charts">
         <div class="chart-card">
           <div class="chart-title"><span data-orig="延迟分布">延迟分布</span> <span class="p-spacer"></span><span id="histTotal" class="p-hint" data-orig="0 个样本">0 个样本</span></div>
-          <canvas id="histCanvas"></canvas>
+          <div class="chart-wrap"><canvas id="histCanvas"></canvas><div class="chart-empty">开始压测后显示延迟分布</div></div>
         </div>
         <div class="chart-card">
           <div class="chart-title"><span data-orig="QPS 趋势">QPS 趋势</span> <span class="p-spacer"></span><span id="sparkLast" class="p-hint">0</span></div>
-          <canvas id="sparkCanvas"></canvas>
+          <div class="chart-wrap"><canvas id="sparkCanvas"></canvas><div class="chart-empty">开始压测后显示 QPS 曲线</div></div>
         </div>
       </div>
 
@@ -239,6 +242,8 @@ var L10N={'en-US':{
   'QPS 趋势':'QPS Trend',
   '状态码分布':'Status Codes',
   '0 个样本':'0 samples',
+  '开始压测后显示延迟分布':'Latency distribution appears after the test starts',
+  '开始压测后显示 QPS 曲线':'QPS curve appears after the test starts',
   '尚无数据':'No data yet',
   '压测结果 JSON':'Load Test Result JSON',
   '复制':'Copy',
@@ -457,6 +462,7 @@ function renderCodes(codes){
 // ---- 延迟直方图（canvas）----
 var histLabels=['≤1','≤2','≤5','≤10','≤20','≤50','≤100','≤200','≤500','≤1s','≤2s','≤5s','≤10s+'];
 function drawHistogram(buckets,bounds){
+  $('histCanvas').parentNode.classList.toggle('has-data', !!(buckets&&buckets.length));
   var cv=$('histCanvas');var dpr=window.devicePixelRatio||1;
   var W=cv.clientWidth||300,H=cv.clientHeight||140;
   cv.width=W*dpr;cv.height=H*dpr;
@@ -488,6 +494,7 @@ function drawHistogram(buckets,bounds){
 
 // ---- QPS 趋势（canvas 折线）----
 function drawSpark(){
+  $('sparkCanvas').parentNode.classList.add('has-data');
   var cv=$('sparkCanvas');var dpr=window.devicePixelRatio||1;
   var W=cv.clientWidth||300,H=cv.clientHeight||90;
   cv.width=W*dpr;cv.height=H*dpr;

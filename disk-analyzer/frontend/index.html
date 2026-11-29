@@ -97,7 +97,7 @@ html[data-backdrop],html[data-backdrop] body{background:transparent}
     <span class="p-progress-text" id="progText" data-orig="扫描中...">扫描中...</span>
     <div class="p-progress-bar"><i id="progBar"></i></div>
   </div>
-  <div class="p-stats" id="stats">
+  <div class="p-stats" id="stats" hidden>
     <span><span class="p-stat-label" data-orig="总空间:">总空间:</span> <span class="p-stat-value" id="statTotal">-</span></span>
     <span><span class="p-stat-label" data-orig="已用:">已用:</span> <span class="p-stat-value" id="statUsed">-</span></span>
     <span><span class="p-stat-label" data-orig="可用:">可用:</span> <span class="p-stat-value" id="statFree">-</span></span>
@@ -374,6 +374,7 @@ function renderCrumb(){
 
 function updateStats(node){
   if(!node){return}
+  $('stats').hidden = false;
   if(node.isDrive||node.total>0){
     $('statTotal').textContent=formatSize(node.total||0);
     $('statUsed').textContent=formatSize(node.size||0);

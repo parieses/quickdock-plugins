@@ -13,9 +13,9 @@ body{margin:0;display:flex;flex-direction:column;align-items:center;height:100vh
 </style>
 </head>
 <body>
-<canvas id="cv" width="450" height="500"></canvas>
+<canvas id="cv" width="450" height="500" tabindex="0" aria-label="象棋棋盘，点击或方向键选子走棋"></canvas>
 <div class="bar">
-  <button class="btn btn-primary" id="new">新对局</button>
+  <button class="btn btn-primary" id="new" title="将清除当前棋局，重新开始">新对局</button>
   <button class="btn" id="undo">悔棋</button>
 </div>
 <div id="st">红方先走（你执红）</div>

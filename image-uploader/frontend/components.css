@@ -48,14 +48,14 @@
 
 /* 主按钮 - 强调操作 */
 .btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
   color: #fff;
 }
 
 .btn-primary:hover {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+  background: var(--accent-solid-hover);
+  border-color: var(--accent-solid-hover);
 }
 
 /* 危险按钮 */
@@ -66,7 +66,7 @@
 }
 
 .btn-danger:hover {
-  background: var(--danger);
+  background: var(--danger-solid);
   color: #fff;
 }
 
@@ -665,6 +665,23 @@ textarea.input {
   border-bottom-color: var(--accent);
   font-weight: var(--fw-semibold);
 }
+
+/* ------------------------------------------------------------
+ * 标签栏无障碍（与 qd-theme.css 的 .p-tabs 同一套约定）
+ * 容器 role="tablist"，标签 role="tab" + aria-selected + tabindex，
+ * 内容区 role="tabpanel"。键盘：Tab 进入，←/→ 切换（a11y 脚本按
+ * [role=tablist] 自动接管，插件侧无需逐页写逻辑）。
+ * ---------------------------------------------------------- */
+.tab, .tab-sm, .p-tab { font-family: inherit; }
+.tabs [role="tab"]:focus-visible,
+.tabs-sm [role="tab"]:focus-visible,
+.p-tabs [role="tab"]:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--radius-xs);
+}
+/* 选中态同时用 aria-selected 表达，读屏与视觉不再各说一套 */
+[role="tab"][aria-selected="true"] { color: var(--text-primary); }
 
 /* ============================================================
  *  分段控件

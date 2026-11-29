@@ -10,7 +10,7 @@
 .cmp-app{display:flex;flex-direction:column;height:100vh}
 .cmp-tabs{display:flex;gap:4px;padding:6px 10px;background:var(--bg-secondary);border-bottom:1px solid var(--border);flex-shrink:0}
 .cmp-tab{height:30px;padding:0 16px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg-tertiary);color:var(--text-primary);font-size: var(--fs-md);cursor:pointer;font-family:inherit}
-.cmp-tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.cmp-tab.active{background:var(--accent-solid);color:#fff;border-color:var(--accent-solid)}
 .cmp-pane{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
 .cmp-pane[hidden]{display:none}
 /* 编解码/哈希（原 text-encoder） */
@@ -42,7 +42,7 @@
 .cc-row-value{font-size: var(--fs-md);color:var(--text-primary);font-family:var(--font-mono);word-break:break-all}
 .cc-row-active .cc-row-label{color:var(--accent)}
 .cc-row-active .cc-row-value{color:#fff;font-weight:500}
-.cc-badge{font-size: var(--fs-xs);padding:1px 5px;border-radius:3px;background:var(--accent);color:#fff;margin-left:auto;flex-shrink:0}
+.cc-badge{font-size: var(--fs-xs);padding:1px 5px;border-radius:3px;background:var(--accent-solid);color:#fff;margin-left:auto;flex-shrink:0}
 .cc-empty{display:flex;align-items:center;justify-content:center;flex:1;color:var(--text-muted);font-size: var(--fs-md)}
 </style>
 </head>
@@ -79,8 +79,8 @@
       </span>
       <button class="p-btn p-btn-primary" id="btnProcess">▶ 执行</button>
       <button class="btn qi-ico qi-ico-copy" id="btnCopy">复制</button>
+      <button class="btn" id="btnClear" title="清空输入与输出" disabled>✕ 清空</button>
       <span class="p-spacer"></span>
-      <button class="btn" id="btnClear">✕ 清空</button>
     </div>
     <div class="p-body">
       <div class="p-pane">
@@ -120,7 +120,7 @@
   .bc-app{display:flex;flex-direction:column;height:100%;padding:10px;gap:14px;overflow:auto}
   .bc-sub{display:flex;gap:4px;margin-bottom:2px}
   .bc-sub button{height:26px;padding:0 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg-tertiary);color:var(--text-primary);font-size: var(--fs-sm);cursor:pointer;font-family:inherit}
-  .bc-sub button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .bc-sub button.active{background:var(--accent-solid);color:#fff;border-color:var(--accent-solid)}
   .bc-section{display:none;flex-direction:column;gap:8px}
   .bc-section.active{display:flex}
   .bc-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -350,7 +350,12 @@ function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;
   }
   btnProcess.addEventListener('click', process)
   btnCopy.addEventListener('click',function(){if(outputArea.value){pluginCopy(outputArea.value).then(function(ok){statusText.textContent=ok?'已复制！':'❌ 复制失败'})}})
-  btnClear.addEventListener('click',function(){inputArea.value='';outputArea.value='';hideImagePreview();statusText.textContent='等待输入…';inputArea.focus()})
+  btnClear.addEventListener('click',function(){
+    if(!inputArea.value && !outputArea.value) return
+    inputArea.value='';outputArea.value='';hideImagePreview();statusText.textContent='已清空';inputArea.focus();syncClear()
+  })
+  function syncClear(){ btnClear.disabled = !inputArea.value && !outputArea.value }
+  inputArea.addEventListener('input',syncClear); syncClear()
   document.addEventListener('keydown',function(e){if(e.ctrlKey&&e.key==='Enter'){e.preventDefault();process()};if(e.key==='Escape'&&!paneCodec.hidden)inputArea.focus()})
   var autoTimer;inputArea.addEventListener('input',function(){if(autoTimer)clearTimeout(autoTimer);if(inputArea.value.trim())autoTimer=setTimeout(process,500);else{outputArea.value='';hideImagePreview();statusText.textContent='等待输入…'}})
   opSelect.addEventListener('change',function(){
@@ -569,5 +574,89 @@ function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;
 })()
 </script>
 
+<script>
+/* a11y-tabs：给标签栏补 role/aria-selected 与方向键切换。
+   插件标签栏类名不统一（.tabs/.p-tabs/.nt-tabs/.rtab/.side-tab/.cmp-tab…），
+   这里按结构识别：容器的直接子元素里，若 ≥2 个的 class 以 tab 结尾或以 tab- 开头，
+   且这些子元素共享同一个 tab 类名，则该容器视为标签栏。 */
+(function () {
+  if (window.__qdA11yTabs) return;
+  window.__qdA11yTabs = 1;
+  var SKIP = { 'tab-content': 1, 'tab-panel': 1, 'tab-pane': 1, 'tab-body': 1, 'tab-icon': 1, 'tab-badge': 1 };
+  var groups = [];
+  function tokens(el) { return (el.getAttribute('class') || '').trim().split(/\s+/).filter(Boolean); }
+  function tabTokens(el) {
+    return tokens(el).filter(function (c) {
+      if (SKIP[c]) return false;
+      return /(^|-)tab$/.test(c) || /^tab-/.test(c);
+    });
+  }
+  function syncGroup(kids) {
+    var onIdx = -1;
+    for (var i = 0; i < kids.length; i++) {
+      if (/\b(active|is-on|selected|on)\b/.test(kids[i].getAttribute('class') || '')) { onIdx = i; break; }
+    }
+    for (var j = 0; j < kids.length; j++) {
+      kids[j].setAttribute('aria-selected', j === onIdx ? 'true' : 'false');
+      kids[j].setAttribute('tabindex', (onIdx === -1 ? j === 0 : j === onIdx) ? '0' : '-1');
+    }
+  }
+  function adopt() {
+    var all = document.querySelectorAll('body *');
+    for (var i = 0; i < all.length; i++) {
+      var box = all[i];
+      if (tabTokens(box).length) continue;
+      var ch = box.children, kids = [], shared = null;
+      for (var j = 0; j < ch.length; j++) {
+        var tk = tabTokens(ch[j]);
+        if (!tk.length) continue;
+        kids.push(ch[j]);
+        shared = shared ? shared.filter(function (x) { return tk.indexOf(x) >= 0; }) : tk;
+      }
+      if (kids.length < 2 || kids.length > 24 || !shared || !shared.length) continue;
+      if (box.getAttribute('role') !== 'tablist') {
+        box.setAttribute('role', 'tablist');
+        if (!box.hasAttribute('aria-label') && !box.hasAttribute('aria-labelledby')) box.setAttribute('aria-label', '视图切换');
+      }
+      (function (kids) {
+        kids.forEach(function (t, idx) {
+          if (t.getAttribute('role') !== 'tab') t.setAttribute('role', 'tab');
+          if (t.__qdTabKey) return;
+          t.__qdTabKey = 1;
+          t.addEventListener('keydown', function (e) {
+            var k = e.key, nxt = -1;
+            if (k === 'ArrowRight' || k === 'ArrowDown') nxt = (idx + 1) % kids.length;
+            else if (k === 'ArrowLeft' || k === 'ArrowUp') nxt = (idx - 1 + kids.length) % kids.length;
+            else if (k === 'Home') nxt = 0;
+            else if (k === 'End') nxt = kids.length - 1;
+            if (nxt < 0) return;
+            e.preventDefault();
+            kids[nxt].focus();
+            kids[nxt].click();
+          });
+        });
+        syncGroup(kids);
+        if (!box.__qdTabObs) {
+          box.__qdTabObs = 1;
+          new MutationObserver(function () { syncGroup(kids); })
+            .observe(box, { attributes: true, subtree: true, attributeFilter: ['class'] });
+        }
+        groups.push(kids);
+      })(kids);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', adopt);
+  else adopt();
+  setTimeout(adopt, 300);
+  setTimeout(function () { groups.forEach(syncGroup); }, 1200);
+  /* 结果表等标签栏常在拿到数据后才插入，迟到的节点也要接管 */
+  var timer = null;
+  new MutationObserver(function () {
+    if (timer) return;
+    timer = setTimeout(function () { timer = null; adopt(); }, 500);
+  }).observe(document.body, { childList: true, subtree: true });
+})();
+
+</script>
 </body>
 </html>

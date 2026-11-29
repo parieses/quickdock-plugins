@@ -85,7 +85,11 @@
     var text = textInput.value
 
     if (!pattern) {
-      resultArea.style.display = 'none'
+      // 早前这里是静默 return：空正则点「执行」什么都不发生，像按钮坏了
+      resultArea.style.display = ''
+      matchResults.innerHTML = '<div class="re-error">请先填写正则表达式</div>'
+      matchStats.textContent = ''
+      patternInput.focus()
       return
     }
 
@@ -159,8 +163,10 @@
     var replacement = replacementInput.value
 
     if (!pattern) {
-      replaceArea.style.display = 'none'
+      replaceArea.style.display = ''
+      replaceArea.innerHTML = '<div class="re-error">请先填写正则表达式</div>'
       resultArea.style.display = 'none'
+      patternInput.focus()
       return
     }
 

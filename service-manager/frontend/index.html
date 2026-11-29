@@ -19,7 +19,8 @@ body{margin:0}
 .b-run{background:rgba(52,153,62,.18);color:#35c268}
 .b-stop{background:var(--danger-soft);color:var(--danger)}
 .b-pen{background:rgba(212,102,21,.18);color:#d46615}
-#msg{font-size: var(--fs-sm);color:var(--danger);min-height:14px}
+#msg{font-size: var(--fs-sm);color:var(--text-secondary);min-height:14px}
+#msg.err{color:var(--danger)}
 .hint{font-size: var(--fs-xs);color:var(--text-muted)}
 </style>
 </head>
@@ -38,7 +39,7 @@ window.copyViaHost=function(t,cb){var id='cp_'+(++window.__cpSeq),done=false;fun
 window.__qdNativeBound=true;(function(){var seq=0,pend={};window.pluginExec=function(c,i){return new Promise(function(res,rej){var id='qd_'+(++seq);pend[id]={res:res,rej:rej};parent.postMessage({type:'plugin:execute',id:id,command:c,input:i||{}},'*')})};window.addEventListener('message',function(e){var d=e.data;if(!d||d.type!=='plugin:result'||!d.id||!pend[d.id])return;var p=pend[d.id];delete pend[d.id];if(d.error)p.rej(new Error(typeof d.error==='string'?d.error:(d.error.message||'error')));else p.res(d.data||{})})})();
 function badge(s){if(s==='Running')return '<span class="badge b-run">运行中</span>';if(s==='Stopped')return '<span class="badge b-stop">已停止</span>';return '<span class="badge b-pen">'+s+'</span>'}
 function render(list){var l=document.getElementById('list');l.innerHTML='';
-  if(!list.length){l.innerHTML='<div class="hint">无匹配服务</div>';return}
+  if(!list.length){l.innerHTML='<div class="hint">没有匹配的服务。清空筛选条件再点「查询」可查看全部。</div>';return}
   list.forEach(function(s){var el=document.createElement('div');el.className='row';
     var acts='';
     if(s.status==='Running'){acts+='<button class="btn btn-sm" data-act="stop" data-name="'+s.name+'">停止</button><button class="btn btn-sm" data-act="restart" data-name="'+s.name+'">重启</button>'}
@@ -50,8 +51,17 @@ function act(name,a){document.getElementById('msg').textContent=a+' 操作中…
 function go(){var f=document.getElementById('filter').value.trim();document.getElementById('msg').textContent='查询中…';pluginExec('service-list',{filter:f}).then(function(data){var d=typeof data==='string'?JSON.parse(data):data;if(d.error){document.getElementById('msg').textContent=d.error.message||'查询失败';return}document.getElementById('msg').textContent='';render(d.services||[])}).catch(function(e){document.getElementById('msg').textContent='查询失败: '+(e.message||e)})}
 document.getElementById('go').onclick=go;
 document.getElementById('filter').addEventListener('keydown',function(e){if(e.key==='Enter')go()});
-window.addEventListener('message',function(e){if(e.data&&e.data.type==='plugin:init'){if(e.data.data&&e.data.data.text)document.getElementById('filter').value=e.data.data.text;go()}});
+var __queried=false;
+window.addEventListener('message',function(e){if(e.data&&e.data.type==='plugin:init'){if(e.data.data&&e.data.data.text)document.getElementById('filter').value=e.data.data.text;__queried=true;go()}});
+/* 兜底：宿主未及时发 plugin:init 时也要自己列一次，别让首屏停在空列表 */
+setTimeout(function(){if(!__queried){__queried=true;go()}},1500);
 </script>
 
+<script>
+/* 状态行默认中性色：只有出现失败类文案才转红，避免"查询中…"看着像报错 */
+(function(){var m=document.getElementById('msg');if(!m)return;
+  function upd(){var t=m.textContent||'';m.classList.toggle('err',/失败|错误|超时|异常|不可用|无权限/.test(t))}
+  new MutationObserver(upd).observe(m,{childList:true,characterData:true,subtree:true});upd()})();
+</script>
 </body>
 </html>

@@ -11,7 +11,13 @@
 .row{display:flex;gap:var(--sp-2);align-items:center}
 /* qd-allow-local: input — 只声明本页工具条的宽度策略，外观一律来自共享 components.css */
 .input { flex: 1; }
-.status{font-size: var(--fs-sm);color:var(--text-muted);min-height:16px}
+.status{display:flex;align-items:center;gap:6px;font-size: var(--fs-sm);color:var(--text-muted);min-height:16px}
+/* 连接状态点：未连接=中性灰，连接中=琥珀，已连接=绿，失败=红 */
+.dot{width:7px;height:7px;border-radius:50%;background:var(--text-disabled);flex:0 0 auto;transition:background .15s}
+.dot.busy{background:var(--warning)}
+.dot.on{background:var(--success);box-shadow:0 0 0 3px rgba(34,197,94,.16)}
+.dot.err{background:var(--danger)}
+.msgs-empty{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--text-muted);font-size: var(--fs-sm);line-height:1.8;padding:0 24px}
 .msgs{flex:1;overflow-y:auto;background:var(--bg-secondary);border:1px solid var(--border);border-radius:var(--radius-lg);padding:var(--sp-2);display:flex;flex-direction:column;gap:4px;font-size: var(--fs-sm)}
 .msg{display:flex;gap:8px;padding:3px 6px;border-radius:var(--radius-sm)}
 .msg.recv{background:var(--bg-primary)}
@@ -33,7 +39,7 @@
     <button id="btnConnect" class="btn btn-primary">连接</button>
     <button id="btnDisconnect" class="btn" disabled>断开</button>
   </div>
-  <div id="status" class="status"></div>
+  <div id="status" class="status"><span class="dot" id="dot"></span><span id="statusText">未连接</span></div>
   <div id="msgs" class="msgs"></div>
   <div class="send-row">
     <textarea id="sendText" placeholder="输入要发送的消息…（连接后可发送）" disabled></textarea>
@@ -49,7 +55,12 @@ function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;
   'use strict'
   var connId=null, pollTimer=null
   var urlInput=document.getElementById('url')
-  var status=document.getElementById('status')
+  var statusText=document.getElementById('statusText')
+  var dot=document.getElementById('dot')
+  function setStatus(text, kind){
+    statusText.textContent=text
+    dot.className='dot'+(kind?' '+kind:'')
+  }
   var msgs=document.getElementById('msgs')
   var sendText=document.getElementById('sendText')
   var btnConnect=document.getElementById('btnConnect')
@@ -84,15 +95,15 @@ function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;
 
   function connect(){
     var u=urlInput.value.trim()
-    if(!u){status.textContent='请输入 URL';return}
-    status.textContent='连接中…'
+    if(!u){setStatus('请输入 URL','err');urlInput.focus();return}
+    setStatus('连接中…','busy')
     send('connect',{url:u}).then(function(r){
-      if(!r.async){status.textContent='连接失败';return}
+      if(!r.async){setStatus('连接失败','err');return}
       connId=r.taskId
-      status.textContent='已连接'
+      setStatus('已连接','on')
       setConnected(true)
       startPoll()
-    }).catch(function(e){status.textContent='连接失败：'+(e&&e.message?e.message:e)})
+    }).catch(function(e){setStatus('连接失败：'+(e&&e.message?e.message:e),'err')})
   }
 
   function startPoll(){
@@ -100,9 +111,9 @@ function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;
     pollTimer=setInterval(function(){
       if(!connId)return
       send('task-status',{taskId:connId}).then(function(r){
-        if(r.status==='missing'){status.textContent='连接已断开';setConnected(false);stopPoll();return}
+        if(r.status==='missing'){setStatus('连接已断开','err');setConnected(false);stopPoll();return}
         renderMessages(r.messages||[])
-        if(r.state==='closed'){status.textContent='连接已关闭';setConnected(false);stopPoll()}
+        if(r.state==='closed'){setStatus('连接已关闭','err');setConnected(false);stopPoll()}
       }).catch(function(){})
     },500)
   }
@@ -111,6 +122,10 @@ function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;
   function renderMessages(list){
     if(list.length===lastCount)return
     lastCount=list.length
+    if(!list.length){
+      msgs.innerHTML='<div class="msgs-empty">'+(connId?'已连接，还没有收发任何消息':'连接后，收发的消息会显示在这里')+'</div>'
+      return
+    }
     msgs.innerHTML = list.map(function(m){
       var cls=m.dir==='send'?'send':'recv'
       return '<div class="msg '+cls+'"><span class="ts">'+esc(m.ts||'')+'</span>'+
@@ -132,14 +147,16 @@ function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;
   function disconnect(){
     if(!connId)return
     send('close',{taskId:connId}).then(function(){
-      status.textContent='已断开'
+      setStatus('已断开')
       setConnected(false)
       stopPoll()
       connId=null
       lastCount=-1
+      renderMessages([])
     })
   }
 
+  renderMessages([])
   btnConnect.addEventListener('click',connect)
   btnDisconnect.addEventListener('click',disconnect)
   btnSend.addEventListener('click',doSend)

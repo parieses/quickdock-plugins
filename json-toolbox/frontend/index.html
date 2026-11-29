@@ -74,7 +74,7 @@ html[data-theme="light"] .je-hit-active{color:#1f242c}
 
 /* ===== JSON → TS / Go（j2t- 前缀，复用 json2ts）===== */
 .p-btn-toggle{background:transparent;border-color:var(--border)}
-.p-btn-toggle.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.p-btn-toggle.active{background:var(--accent-solid);color:#fff;border-color:var(--accent-solid)}
 
 /* ===== 数据转换（dc- 前缀，复用 data-converter）===== */
 .p-label{font-size: var(--fs-sm);color:var(--text-secondary);white-space:nowrap}
@@ -211,7 +211,7 @@ window.copyViaHost=function(t,cb){var id='cp_'+(++window.__cpSeq),done=false;fun
           <option value="xml">XML</option>
         </select>
         <button class="btn p-btn-primary" id="dcBtnConvert">转换</button>
-        <button class="btn" id="dcBtnCopy">复制</button>
+        <button class="btn" id="dcBtnCopy" disabled>复制</button>
         <button class="btn" id="dcBtnClear">清空</button>
       </div>
       <div class="p-body">
@@ -932,17 +932,25 @@ window.copyViaHost=function(t,cb){var id='cp_'+(++window.__cpSeq),done=false;fun
       if (res && res.error) { dcShowError(res.error); return }
       var out = (res && (res.text !== undefined ? res.text : res.display)) || ''
       $('dcOutput').textContent = out
+      $('dcBtnCopy').disabled = !out
       var lines = out.split('\n').length
       $('dcStatusBar').textContent = lines + ' 行'
     }).catch(function (err) { dcShowError(err && err.message ? err.message : String(err)) })
   }
   function dcCopy() {
     var text = $('dcOutput').textContent
-    if (text && text !== '等待转换...') window.jtCopy(text).then(function (ok) { $('dcStatusBar').textContent = ok ? '已复制！' : '复制失败' })
+    if (!text || text === '等待转换...') { $('dcStatusBar').textContent = '还没有可复制的转换结果'; return }
+    window.jtCopy(text).then(function (ok) { $('dcStatusBar').textContent = ok ? '已复制！' : '复制失败' })
   }
-  function dcSwap() { var f = $('dcFrom'), t = $('dcTo'), tmp = f.value; f.value = t.value; t.value = tmp }
+  function dcSwap() {
+    var f = $('dcFrom'), t = $('dcTo'), tmp = f.value; f.value = t.value; t.value = tmp
+    // 只换下拉时界面毫无变化，看起来像按钮坏了：有内容就顺手重转一次，没内容也给一句反馈
+    if ($('dcInput').value.trim()) dcConvert()
+    else $('dcStatusBar').textContent = '已交换格式：' + f.value.toUpperCase() + ' → ' + t.value.toUpperCase()
+  }
   function dcClear() {
     $('dcInput').value = ''; $('dcOutput').innerHTML = '<div class="p-empty">等待转换...</div>'
+    $('dcBtnCopy').disabled = true
     dcClearError(); $('dcStatusBar').textContent = ''
   }
 
@@ -957,6 +965,90 @@ window.copyViaHost=function(t,cb){var id='cp_'+(++window.__cpSeq),done=false;fun
     if (pd && pd.text) { $('dcInput').value = pd.text; dcConvert() }
   }
 })()
+</script>
+<script>
+/* a11y-tabs：给标签栏补 role/aria-selected 与方向键切换。
+   插件标签栏类名不统一（.tabs/.p-tabs/.nt-tabs/.rtab/.side-tab/.cmp-tab…），
+   这里按结构识别：容器的直接子元素里，若 ≥2 个的 class 以 tab 结尾或以 tab- 开头，
+   且这些子元素共享同一个 tab 类名，则该容器视为标签栏。 */
+(function () {
+  if (window.__qdA11yTabs) return;
+  window.__qdA11yTabs = 1;
+  var SKIP = { 'tab-content': 1, 'tab-panel': 1, 'tab-pane': 1, 'tab-body': 1, 'tab-icon': 1, 'tab-badge': 1 };
+  var groups = [];
+  function tokens(el) { return (el.getAttribute('class') || '').trim().split(/\s+/).filter(Boolean); }
+  function tabTokens(el) {
+    return tokens(el).filter(function (c) {
+      if (SKIP[c]) return false;
+      return /(^|-)tab$/.test(c) || /^tab-/.test(c);
+    });
+  }
+  function syncGroup(kids) {
+    var onIdx = -1;
+    for (var i = 0; i < kids.length; i++) {
+      if (/\b(active|is-on|selected|on)\b/.test(kids[i].getAttribute('class') || '')) { onIdx = i; break; }
+    }
+    for (var j = 0; j < kids.length; j++) {
+      kids[j].setAttribute('aria-selected', j === onIdx ? 'true' : 'false');
+      kids[j].setAttribute('tabindex', (onIdx === -1 ? j === 0 : j === onIdx) ? '0' : '-1');
+    }
+  }
+  function adopt() {
+    var all = document.querySelectorAll('body *');
+    for (var i = 0; i < all.length; i++) {
+      var box = all[i];
+      if (tabTokens(box).length) continue;
+      var ch = box.children, kids = [], shared = null;
+      for (var j = 0; j < ch.length; j++) {
+        var tk = tabTokens(ch[j]);
+        if (!tk.length) continue;
+        kids.push(ch[j]);
+        shared = shared ? shared.filter(function (x) { return tk.indexOf(x) >= 0; }) : tk;
+      }
+      if (kids.length < 2 || kids.length > 24 || !shared || !shared.length) continue;
+      if (box.getAttribute('role') !== 'tablist') {
+        box.setAttribute('role', 'tablist');
+        if (!box.hasAttribute('aria-label') && !box.hasAttribute('aria-labelledby')) box.setAttribute('aria-label', '视图切换');
+      }
+      (function (kids) {
+        kids.forEach(function (t, idx) {
+          if (t.getAttribute('role') !== 'tab') t.setAttribute('role', 'tab');
+          if (t.__qdTabKey) return;
+          t.__qdTabKey = 1;
+          t.addEventListener('keydown', function (e) {
+            var k = e.key, nxt = -1;
+            if (k === 'ArrowRight' || k === 'ArrowDown') nxt = (idx + 1) % kids.length;
+            else if (k === 'ArrowLeft' || k === 'ArrowUp') nxt = (idx - 1 + kids.length) % kids.length;
+            else if (k === 'Home') nxt = 0;
+            else if (k === 'End') nxt = kids.length - 1;
+            if (nxt < 0) return;
+            e.preventDefault();
+            kids[nxt].focus();
+            kids[nxt].click();
+          });
+        });
+        syncGroup(kids);
+        if (!box.__qdTabObs) {
+          box.__qdTabObs = 1;
+          new MutationObserver(function () { syncGroup(kids); })
+            .observe(box, { attributes: true, subtree: true, attributeFilter: ['class'] });
+        }
+        groups.push(kids);
+      })(kids);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', adopt);
+  else adopt();
+  setTimeout(adopt, 300);
+  setTimeout(function () { groups.forEach(syncGroup); }, 1200);
+  /* 结果表等标签栏常在拿到数据后才插入，迟到的节点也要接管 */
+  var timer = null;
+  new MutationObserver(function () {
+    if (timer) return;
+    timer = setTimeout(function () { timer = null; adopt(); }, 500);
+  }).observe(document.body, { childList: true, subtree: true });
+})();
+
 </script>
 </body>
 </html>

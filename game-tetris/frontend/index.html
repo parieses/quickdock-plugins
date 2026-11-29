@@ -12,7 +12,7 @@
   <div class="t-head"><div class="t-title">🧱 俄罗斯方块</div></div>
   <div class="t-main">
     <div class="t-board-wrap">
-      <canvas id="cv" width="260" height="520"></canvas>
+      <canvas id="cv" width="260" height="520" tabindex="0" aria-label="俄罗斯方块游戏区，方向键移动，空格旋转"></canvas>
       <div class="t-over" id="over" hidden>
         <div class="t-over-text" id="overText">游戏结束</div>
         <button class="p-btn p-btn-primary" id="retry" type="button">再来一局</button>
@@ -27,7 +27,7 @@
       <div class="t-stat"><span>消行</span><b id="lines">0</b></div>
       <div class="t-stat"><span>等级</span><b id="level">1</b></div>
       <div class="t-stat"><span>最佳</span><b id="best">0</b></div>
-      <button class="p-btn p-btn-primary" id="restart" type="button">重开</button>
+      <button class="p-btn p-btn-primary" id="restart" type="button" title="将清除当前进度，重新开始">重开</button>
       <div class="t-keys">← → 移动<br>↑ / X 旋转<br>↓ 软降 · 空格 硬降<br>P 暂停</div>
     </div>
   </div>

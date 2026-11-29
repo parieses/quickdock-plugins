@@ -141,7 +141,7 @@
       <div style="font-size:var(--fs-xs);color:var(--text-muted);margin:6px 0">
         <span id="empty-path">未选择目录</span> <span id="empty-hint"></span>
       </div>
-      <div class="p-list" id="empty-list"><div class="p-empty">选择目录后点击「扫描」</div></div>
+      <div class="p-list" id="empty-list"><div class="p-empty">扫描后在此列出空目录与空文件</div></div>
     </div>
   </div>
 </div>
@@ -173,6 +173,8 @@ const L10N = {
     '可清理总量': 'Recoverable', '文件数': 'Files', '已选分类': 'Selected',
     '清理分类': 'Categories', '点击「扫描」计算各类占用': 'Click Scan to measure each category',
     '尚未扫描': 'Not scanned yet',
+  '扫描后按分类列出可清理项与占用大小': 'After scanning, each category and its reclaimable size appear here',
+  '扫描后在此列出空目录与空文件': 'After scanning, empty folders and files appear here',
     '清理结果': 'Cleanup Result',
     '清理完成': 'Cleanup complete',
     '共释放 {n} 个文件，节省 {s}': 'Freed {n} files, saved {s}',
@@ -277,7 +279,7 @@ const GROUP_LABEL = {
 function renderList() {
   const list = document.getElementById('cat-list');
   if (!state.categories.length) {
-    list.innerHTML = '<div class="p-empty">' + L('尚未扫描') + '</div>';
+    list.innerHTML = '<div class="p-empty">' + L('扫描后按分类列出可清理项与占用大小') + '</div>';
     return;
   }
   list.innerHTML = '';

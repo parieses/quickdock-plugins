@@ -367,11 +367,19 @@
     // ② extractChars 只保留汉字，回写会把标点/空格/字母也一并抹掉。
     // textarea 保留用户原文，st.chars 只是派生结果，去重只作用于纸面。
     applyZoom();
+    // 首帧若在 iframe 布局定宽之前执行，clientWidth 会偏小/偏大，再补一帧修正。
+    if (window.requestAnimationFrame) requestAnimationFrame(applyZoom);
   }
 
   function applyZoom() {
     if (!els.pages.firstChild) return;
-    var avail = els.main.clientWidth - 40;
+    // clientWidth 含 padding，必须扣掉左右内边距，再留出竖滚动条的宽度，
+    // 否则「适应窗口」会算大一点点，纸面右侧被裁出一条。
+    var cs = getComputedStyle(els.main);
+    var padL = parseFloat(cs.paddingLeft) || 0;
+    var padR = parseFloat(cs.paddingRight) || 0;
+    var avail = els.main.clientWidth - padL - padR - 10;
+    if (avail <= 0) return;
     var pagePx = PAGE_W * 96 / 25.4;
     var fit = avail / pagePx;
     els.pages.style.zoom = Math.max(0.2, Math.min(zoom, fit)).toFixed(4);

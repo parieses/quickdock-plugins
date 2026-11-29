@@ -7,6 +7,13 @@
 <title>照片库浏览</title>
 <style>
   .p-app{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+/* 行内输入弹层：替代 WebView2 下返回 null 的原生 prompt() */
+.qd-ask-mask{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45)}
+.qd-ask{width:360px;max-width:calc(100vw - 40px);background:var(--bg-secondary);border:1px solid var(--border-strong);border-radius:var(--radius-md);box-shadow:var(--shadow-2);padding:14px;display:flex;flex-direction:column;gap:10px}
+.qd-ask h4{margin:0;font-size:var(--fs-md);color:var(--text-primary);font-weight:var(--fw-semibold)}
+.qd-ask input{height:30px;padding:0 9px;border:1px solid var(--focus-border);border-radius:var(--radius-sm);background:var(--bg-primary);color:var(--text-primary);font-family:inherit;font-size:var(--fs-sm);outline:none}
+.qd-ask .hint2{font-size:var(--fs-xs);color:var(--text-muted);line-height:1.5}
+.qd-ask .abar{display:flex;gap:8px;justify-content:flex-end}
 </style>
 </head>
 <body>
@@ -302,6 +309,32 @@ const L10N = {
     '路径': 'Path',
   }
 };
+/* 行内输入框：Promise<string|null>，取消返回 null。宿主未注入 prompt，原生 prompt 在 WebView2 里恒为 null。 */
+function askText(title, value, hint){
+  return new Promise(function(resolve){
+    var mask=document.createElement('div'); mask.className='qd-ask-mask';
+    var box=document.createElement('div'); box.className='qd-ask';
+    var h=document.createElement('h4'); h.textContent=title||'';
+    var inp=document.createElement('input'); inp.type='text'; inp.value=(value==null?'':value);
+    box.appendChild(h); box.appendChild(inp);
+    if(hint){ var hp=document.createElement('div'); hp.className='hint2'; hp.textContent=hint; box.appendChild(hp) }
+    var bar=document.createElement('div'); bar.className='abar';
+    var cancel=document.createElement('button'); cancel.className='p-btn'; cancel.textContent='取消';
+    var ok=document.createElement('button'); ok.className='p-btn p-btn-primary'; ok.textContent='确定';
+    bar.appendChild(cancel); bar.appendChild(ok); box.appendChild(bar); mask.appendChild(box);
+    function done(v){ if(mask.parentNode) mask.parentNode.removeChild(mask); document.removeEventListener('keydown', onKey, true); resolve(v) }
+    function onKey(e){
+      if(e.key==='Escape'){ e.stopPropagation(); done(null) }
+      else if(e.key==='Enter' && document.activeElement===inp){ e.preventDefault(); done(inp.value) }
+    }
+    cancel.onclick=function(){ done(null) };
+    ok.onclick=function(){ done(inp.value) };
+    mask.onclick=function(e){ if(e.target===mask) done(null) };
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(mask);
+    setTimeout(function(){ inp.focus(); inp.select() }, 0);
+  });
+}
 function L(key){const loc=(document.documentElement.getAttribute('lang')||'zh-CN');const map=L10N[loc]||L10N[loc.split('-')[0]]||{};return (map&&map[key]!==undefined)?map[key]:key;}
 function applyStaticL10n(){
   document.querySelectorAll('[data-i18n]').forEach(el=>{let src=el.getAttribute('data-orig');if(!src){src=el.textContent.trim();el.setAttribute('data-orig',src);}if(src)el.textContent=L(src);});
@@ -976,11 +1009,12 @@ class PhotoLibrary{
   batchRename(){
     const paths=[...this.selection];
     if(!paths.length){this.setStatus(L('请先选择照片'));return;}
-    const pat=prompt(L('重命名前缀'),'photo');
-    if(pat===null)return;
-    bridge.send('batch',{action:'rename',paths:paths,pattern:pat}).then(r=>{
-      this.setStatus(L('批量重命名完成'));this.exitBatch();this.refreshSilent();
-    }).catch(e=>this.setStatus('重命名失败：'+e.message));
+    askText(L('重命名前缀'),'photo','按「前缀 + 序号」重命名，序号从 1 开始，保留原扩展名。').then(pat=>{
+      if(pat===null)return;
+      bridge.send('batch',{action:'rename',paths:paths,pattern:pat}).then(r=>{
+        this.setStatus(L('批量重命名完成'));this.exitBatch();this.refreshSilent();
+      }).catch(e=>this.setStatus('重命名失败：'+e.message));
+    });
   }
   batchExport(){
     const paths=[...this.selection];

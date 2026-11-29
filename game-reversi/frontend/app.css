@@ -32,7 +32,9 @@
 }
 .g-score span { font-size: var(--fs-xs); color: var(--text-muted); }
 .g-score b { font-size: 18px; color: var(--text-primary); }
-.g-you b { color: #1b1b1b; }
+.g-you b { color: var(--text-primary); }
+/* 原先用 #1b1b1b 呼应「黑棋」，落在深色底 #1b202a 上只有 1.06:1，等于看不见；
+   改为与对家同色、靠左侧棋子色块区分。 */
 .g-ai b { color: #f2f2f2; }
 
 .g-bar {

@@ -31,9 +31,13 @@
   /* ===== 文字 ===== */
   --text-primary: #e8ecf4;
   --text-secondary: #a3acbb;
-  --text-muted: #74808f;
-  --text-disabled: #59616e;
-  --text-placeholder: #59616e; /* 宿主无独立 placeholder 令牌，与 disabled 同值 */
+  /* 次要/禁用文字均按 WCAG AA 正文 4.5:1 校准，取更差的底色 --bg-tertiary #1b202a 复算：
+     muted #868f9e = 5.0:1；disabled #7e8898 = 4.56:1（在 --bg-secondary 上分别为 5.8 / 5.3）。
+     早前 #74808f(4.46) / #59616e(2.87) / #7d8797(4.496) 卡在 AA 线下或贴着边界，
+     禁用按钮在深底上几乎消失。 */
+  --text-muted: #868f9e;
+  --text-disabled: #7e8898;
+  --text-placeholder: #7e8898; /* 宿主无独立 placeholder 令牌，与 disabled 同值 */
 
   /* ===== 描边 ===== */
   --border: #232936;
@@ -43,13 +47,24 @@
   --focus-border: #4a5568;
 
   /* ===== 品牌 / 状态 ===== */
+  /* 强调色拆两档：
+     --accent       用于文字/边框/图标/指示器（亮蓝，深底 6.1:1）
+     --accent-solid 用于实心填充（主按钮底），白字 4.54:1 达 AA。
+     早前主按钮直接拿 --accent 当底色，白字只有 3.16:1。 */
   --accent: #5b8cff;
+  --accent-solid: #3f6fe6;
+  --accent-solid-hover: #3563d8;
   --accent-hover: #4a7af0;
   --accent-soft: rgba(91, 140, 255, 0.085);
   --accent-line: rgba(91, 140, 255, 0.45); /* 对应宿主 --color-accent-border-strong */
   --success: #22c55e;
   --success-soft: rgba(34, 197, 94, 0.12);
-  --danger: #ef4444;
+  /* 危险色同样拆两档，理由与 --accent/--accent-solid 一致：
+     --danger       用于文字/边框/图标（亮红，在 danger-soft 底上 6.3:1），
+     早前直接拿 #ef4444 当文字色在暗红底上只有 4.25:1，危险按钮/错误条偏虚；
+     --danger-solid 用于实心填充（#b91c1c 上白字 6.5:1，原 #ef4444 只有 3.76:1）。 */
+  --danger: #f87171;
+  --danger-solid: #b91c1c;
   --danger-soft: rgba(239, 68, 68, 0.12);
   --warning: #f59e0b;
   --warning-soft: rgba(245, 158, 11, 0.12);
@@ -134,7 +149,10 @@ html[data-backdrop] #app { background: transparent; }
 .p-head-actions { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; }
 
 /* 内容容器（统一内边距与滚动） */
-.p-content { flex: 1; display: flex; flex-direction: column; padding: var(--sp-4); gap: var(--sp-4); overflow-y: auto; }
+/* margin-right 8px：外层窗口有 5px 透明缩放手柄盖在内容上（宿主 PluginPage 的 .pw-rs-*），
+   滚动条若贴着窗口右缘就整条落在手柄下——鼠标会变成「调整窗口大小」，滚不动。
+   必须用 margin（padding 在滚动条内侧，推不开它）。 */
+.p-content { flex: 1; display: flex; flex-direction: column; padding: var(--sp-4); gap: var(--sp-4); overflow-y: auto; margin-right: 8px; }
 
 /* 分区卡片：label 行 + 内容，现代简约的主力容器 */
 .p-section { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-secondary); box-shadow: var(--shadow-card); }
@@ -165,18 +183,18 @@ html[data-backdrop] #app { background: transparent; }
 .p-btn:hover { background: var(--bg-hover); border-color: var(--border-strong); color: var(--text-primary); }
 .p-btn:active { background: var(--bg-active); }
 .p-btn:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
-.p-btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: var(--fw-medium); }
-.p-btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: #fff; }
+.p-btn-primary { background: var(--accent-solid); color: #fff; border-color: var(--accent-solid); font-weight: var(--fw-medium); }
+.p-btn-primary:hover { background: var(--accent-solid-hover); border-color: var(--accent-solid-hover); color: #fff; }
 .p-btn-ghost { background: none; border-color: transparent; }
 .p-btn-ghost:hover { background: var(--bg-hover); border-color: transparent; }
 .p-btn-danger { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
-.p-btn-danger:hover { background: var(--danger); color: #fff; border-color: var(--danger); }
+.p-btn-danger:hover { background: var(--danger-solid); color: #fff; border-color: var(--danger-solid); }
 /* 开关型已选中（视图切换 / 分组筛选），与宿主 .qd-btn.is-on 同一套 */
 .p-btn.is-on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line); }
 .p-btn-sm { height: 24px; padding: 0 8px; font-size: var(--fs-xs); }
 /* 禁用不用 opacity（叠在 muted 上对比度只剩 ~1.6:1，等于按钮消失）：文字下沉、底色不动 */
 .p-btn:disabled, .p-btn[disabled] { background: none; color: var(--text-disabled); border-color: var(--border); cursor: not-allowed; }
-.p-btn.p-btn-primary:disabled, .p-btn.p-btn-primary[disabled] { background: var(--accent); border-color: var(--accent); color: #fff; opacity: 0.45; }
+.p-btn.p-btn-primary:disabled, .p-btn.p-btn-primary[disabled] { background: var(--bg-active); border-color: var(--border); color: var(--text-disabled); opacity: 1; }
 
 .p-btn-group { display: inline-flex; gap: 1px; }
 .p-btn-group .p-btn { border-radius: 0; }
@@ -260,9 +278,14 @@ html[data-backdrop] #app { background: transparent; }
  * 提示 / 状态
  * ========================================================== */
 .p-error { display: flex; align-items: center; gap: 6px; padding: var(--sp-2) var(--sp-3); color: var(--danger); font-size: var(--fs-sm); background: var(--danger-soft); border-top: 1px solid var(--border); flex-shrink: 0; }
+/* ① 本文件的 .p-error 用 display:flex，特异性高于 hidden 属性自带的 display:none，
+     导致 <div class="p-error" hidden> 仍然显示成一条空的红条（JSON 工具箱就这样翻车）。
+     ② 内容为空的错误条没有任何信息量，统一不占位。 */
+.p-error[hidden], .p-error[hidden]:not([hidden="false"]) { display: none !important; }
+.p-error:empty { display: none; }
 .p-toast { position: fixed; top: 12px; right: 12px; padding: 8px 14px; border-radius: var(--radius-sm); font-size: var(--fs-sm); z-index: 999; box-shadow: var(--shadow-2); }
 .p-toast-success { background: var(--success); color: #fff; }
-.p-toast-error { background: var(--danger); color: #fff; }
+.p-toast-error { background: var(--danger-solid); color: #fff; }
 
 /* 状态标签 */
 .p-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--radius-pill); font-size: var(--fs-xs); }
@@ -285,9 +308,12 @@ html[data-theme="light"] {
 
   --text-primary: #1a1f27;
   --text-secondary: #525b68;
-  --text-muted: #6e7683;
-  --text-disabled: #9aa2ae;
-  --text-placeholder: #9aa2ae;
+  /* 浅色底上同样按 AA 校准（最差底色 --bg-tertiary #eef0f4）：
+     muted #5f6773 = 5.03:1；disabled #6a7280 = 4.19:1（在白底上 4.86:1）。
+     早前 #6e7683 / #868e9a 在浅灰底上只有 4.3 / 2.9。 */
+  --text-muted: #5f6773;
+  --text-disabled: #6a7280;
+  --text-placeholder: #6a7280;
 
   --border: #dde1e8;
   --border-strong: #c9cfd9;
@@ -295,12 +321,15 @@ html[data-theme="light"] {
   --focus-border: #a8b2c0;
 
   --accent: #5b8cff;
+  --accent-solid: #3f6fe6;
+  --accent-solid-hover: #3563d8;
   --accent-hover: #4a7af0;
   --accent-soft: rgba(91, 140, 255, 0.075);
   --accent-line: rgba(91, 140, 255, 0.5);
   --success: #22c55e;
   --success-soft: rgba(34, 197, 94, 0.12);
-  --danger: #ef4444;
+  --danger: #b91c1c;
+  --danger-solid: #b91c1c;
   --danger-soft: rgba(239, 68, 68, 0.10);
   --warning: #f59e0b;
   --warning-soft: rgba(245, 158, 11, 0.14);

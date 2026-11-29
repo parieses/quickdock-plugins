@@ -246,6 +246,12 @@ function render(){
   status('预览已更新');
 }
 
+// 危险操作确认：优先走宿主原生确认框（qdConfirm），无宿主时退回浏览器 confirm
+function confirmBox(msg){
+  if(typeof window.qdConfirm==='function') return window.qdConfirm(msg);
+  return Promise.resolve(window.confirm(msg));
+}
+
 // ---- 执行 ----
 function run(){
   var newNames={};entries.forEach(function(e,i){var n=computeNewName(e.name,i);newNames[n]=(newNames[n]||0)+1});
@@ -258,7 +264,8 @@ function run(){
     plan.push({from:e.path,to:folder.replace(/[\\\/]$/,'')+'/'+nn});
   });
   if(!plan.length){status('没有可执行的项（全部冲突或不变）','err');return}
-  if(!window.confirm('确认重命名 '+plan.length+' 个文件？此操作直接改名（不可自动撤销），冲突项已自动跳过。'))return;
+  confirmBox('确认重命名 '+plan.length+' 个文件？此操作直接改名（不可自动撤销），冲突项已自动跳过。').then(function(ok){
+  if(!ok) return;
   $('btnRun').disabled=true;status('执行中…');
   var done=0,fail=0;
   plan.reduce(function(p,task){
@@ -269,6 +276,7 @@ function run(){
   },Promise.resolve()).then(function(){
     status('完成：成功 '+done+' · 失败 '+fail,'ok');
     load();
+  });
   });
 }
 

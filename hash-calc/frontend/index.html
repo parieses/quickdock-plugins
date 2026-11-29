@@ -21,6 +21,10 @@
 .copy:hover{color:var(--accent)}
 .copy.disabled{visibility:hidden}
 .hidden{display:none}
+.es-box{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;margin:12px;border:1px dashed var(--border-strong);border-radius:var(--radius-lg);text-align:center;padding:20px}
+.es-icon{width:42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:var(--radius-md);background:var(--bg-tertiary);border:1px solid var(--border);font-size:20px;color:var(--text-secondary)}
+.es-title{font-size:var(--fs-md);font-weight:var(--fw-semibold);color:var(--text-secondary)}
+.es-hint{font-size:var(--fs-sm);color:var(--text-muted);line-height:1.7;max-width:42em}
 </style>
 </head>
 <body>
@@ -30,6 +34,11 @@
     <button id="btnPick" class="btn">选择文件</button>
   </div>
   <div class="row"><span id="hint" class="hint"></span></div>
+  <div id="emptyState" class="empty-state es-box">
+    <div class="es-icon">#</div>
+    <div class="es-title">选择一个文件开始计算</div>
+    <div class="es-hint">同时算出 MD5 / SHA1 / SHA256 / SHA512 四种摘要，每行可单独复制。<br>文件只在本机读取，不会上传；大文件会显示读取进度。</div>
+  </div>
   <div id="result" class="result hidden"></div>
 </div>
 
@@ -79,6 +88,7 @@ function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;
   })
 
   function renderSkeleton(){
+    document.getElementById('emptyState').style.display='none'
     result.classList.remove('hidden')
     result.innerHTML=''
     lines={}

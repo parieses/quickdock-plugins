@@ -13,11 +13,16 @@ body{margin:0}
 .item{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:var(--radius)}
 .item .k{font-size: var(--fs-md);color:var(--text-muted)}
 .item .v{font-size: var(--fs-md);color:var(--text-primary);text-align:right;max-width:60%;word-break:break-all}
-#msg{font-size: var(--fs-sm);color:var(--danger);min-height:14px;display:flex;align-items:center;gap:6px}
+#msg{font-size: var(--fs-sm);color:var(--text-secondary);min-height:14px;display:flex;align-items:center;gap:6px}
+#msg.err{color:var(--danger)}
 #msg.loading{color:var(--text-muted)}
 #msg.loading::before{content:'';width:12px;height:12px;border:2px solid var(--text-muted);border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .hint{font-size: var(--fs-xs);color:var(--text-muted)}
+.es-box{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;margin:12px;border:1px dashed var(--border-strong);border-radius:var(--radius-lg);text-align:center;padding:22px 16px}
+.es-icon{width:42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:var(--radius-md);background:var(--bg-tertiary);border:1px solid var(--border);font-size:20px;color:var(--text-secondary)}
+.es-title{font-size:var(--fs-md);font-weight:var(--fw-semibold);color:var(--text-secondary)}
+.es-hint{font-size:var(--fs-sm);color:var(--text-muted);line-height:1.7;max-width:42em}
 </style>
 </head>
 <body>
@@ -27,7 +32,13 @@ body{margin:0}
     <button class="btn btn-primary" id="go">查询</button>
   </div>
   <div id="msg"></div>
-  <div class="list" id="list"><div class="hint">输入 IP 或点击查询</div></div>
+  <div class="list" id="list">
+    <div class="empty-state es-box">
+      <div class="es-icon">⌖</div>
+      <div class="es-title">查询 IP 归属地</div>
+      <div class="es-hint">支持 IPv4、IPv6 与域名；留空直接查本机公网 IP。<br>结果显示国家/地区、城市、运营商、ASN、时区与经纬度，逐项可复制。</div>
+    </div>
+  </div>
 </div>
 <script>
 window.__cpSeq=0;
@@ -41,5 +52,11 @@ document.getElementById('go').onclick=go;
 window.addEventListener('message',function(e){if(e.data&&e.data.type==='plugin:init'){if(e.data.data&&e.data.data.text)document.getElementById('ip').value=e.data.data.text;go()}});
 </script>
 
+<script>
+/* 状态行默认中性色：只有出现失败类文案才转红，避免"查询中…"看着像报错 */
+(function(){var m=document.getElementById('msg');if(!m)return;
+  function upd(){var t=m.textContent||'';m.classList.toggle('err',/失败|错误|超时|异常|不可用|无权限/.test(t))}
+  new MutationObserver(upd).observe(m,{childList:true,characterData:true,subtree:true});upd()})();
+</script>
 </body>
 </html>

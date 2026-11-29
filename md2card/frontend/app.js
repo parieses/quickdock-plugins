@@ -498,6 +498,24 @@
       stage.appendChild(card);
       if (customBg) card.style.setProperty('--bg-overlay-rgb', resolveOverlayColor(card));
     });
+    fitPreview(width);
+  }
+
+  /* 预览按可用宽度等比缩小，并在状态条上写明缩放比例与导出宽度。
+     卡片本身仍是 width px 宽（导出走离屏节点，不受这里影响），只是显示时缩放。 */
+  function fitPreview(width) {
+    var box = $('previewScroll'), meta = $('prevMeta');
+    var cw = width || +selWidth.value || 600;
+    var avail = box ? box.clientWidth - 48 : 0;
+    if (!stage || !stage.firstChild || avail <= 0) { if (meta) meta.textContent = '预览 · 导出 ' + cw + 'px 宽'; return; }
+    var s = Math.min(1, avail / cw);
+    stage.style.width = cw + 'px';
+    stage.style.zoom = s < 0.995 ? s.toFixed(3) : '';
+    if (meta) {
+      var pages = stage.children.length;
+      meta.textContent = (s < 0.995 ? '预览缩放 ' + Math.round(s * 100) + '%' : '预览 100%')
+        + ' · 导出 ' + cw + 'px 宽' + (pages > 1 ? ' · 共 ' + pages + ' 页' : '');
+    }
   }
 
   /* ---------- 导出 / 打印 ---------- */
@@ -722,7 +740,13 @@
     $('btnCopy').addEventListener('click', copyImage);
 
     // 外观面板开关
-    btnAdv.addEventListener('click', function () { advPanel.classList.toggle('hide'); btnAdv.textContent = advPanel.classList.contains('hide') ? '外观 ▾' : '外观 ▴'; });
+    btnAdv.addEventListener('click', function () {
+      advPanel.classList.toggle('hide');
+      var open = !advPanel.classList.contains('hide');
+      btnAdv.textContent = open ? '外观 ▴' : '外观 ▾';
+      btnAdv.setAttribute('aria-expanded', open ? 'true' : 'false');
+      fitPreview(+selWidth.value || 600);
+    });
 
     // 自定义背景图
     btnBg.addEventListener('click', function () { bgInput.click(); });
@@ -754,6 +778,9 @@
     // 二维码
     $('qrText').addEventListener('input', function () { qrText = this.value; save(); render(); });
     $('selQrPos').addEventListener('change', function () { qrPos = this.value; save(); render(); });
+
+    // 窗口变宽/变窄时重算预览缩放（外观面板开关也会改变可用宽度）
+    window.addEventListener('resize', function () { fitPreview(+selWidth.value || 600); });
 
     // 自定义主题
     ['ctBg', 'ctFg', 'ctHeading', 'ctAccent', 'ctCodeBg'].forEach(function (id) {

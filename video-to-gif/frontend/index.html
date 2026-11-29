@@ -14,6 +14,8 @@ body{margin:0}
 #out{flex:1;display:flex;align-items:center;justify-content:center;background:var(--bg-secondary);border:1px solid var(--border);border-radius:var(--radius);overflow:auto;min-height:0}
 #out img{max-width:100%;max-height:100%}
 #msg{font-size: var(--fs-sm);color:var(--text-muted);min-height:14px}
+#msg.err{color:var(--danger)}
+#retry{display:none}
 #prog{font-size: var(--fs-sm);color:var(--accent)}
 </style>
 </head>
@@ -32,7 +34,8 @@ body{margin:0}
     <button class="btn" id="dl" disabled>下载</button>
     <span id="prog"></span>
     <span style="flex:1"></span>
-    <span id="msg">首次转换需联网加载 ffmpeg.wasm</span>
+    <span id="msg">⚠ 首次转换需联网加载 ffmpeg.wasm</span>
+    <button class="btn" id="retry" title="重新加载 ffmpeg.wasm">重试</button>
   </div>
   <div id="out"><span style="color:var(--text-muted);font-size: var(--fs-md)">选择视频后转换</span></div>
 </div>
@@ -40,7 +43,8 @@ body{margin:0}
 var ffmpeg=null,loaded=false,lastBlob=null;
 document.getElementById('file').addEventListener('change',function(){var f=this.files[0];document.getElementById('conv').disabled=!f;if(f)document.getElementById('pickBtn').textContent=f.name.length>24?f.name.slice(0,21)+'…':f.name;});
 async function ensure(){if(loaded)return;document.getElementById('msg').textContent='加载 ffmpeg.wasm 中…';var s=document.createElement('script');s.src='https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js';await new Promise(function(r,j){s.onload=r;s.onerror=function(){j(new Error('加载失败'))};document.head.appendChild(s)});var FF=window.FFmpegWASM||window.FFmpeg;ffmpeg=new FF.FFmpeg();ffmpeg.on('progress',function(p){document.getElementById('prog').textContent='进度 '+Math.round((p.progress||0)*100)+'%'});await ffmpeg.load({coreURL:'https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.js',wasmURL:'https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.wasm'});loaded=true;document.getElementById('msg').textContent='就绪'}
-document.getElementById('conv').onclick=async function(){try{await ensure()}catch(e){document.getElementById('msg').textContent='加载失败：'+e.message;return}var f=document.getElementById('file').files[0];if(!f)return;var name=f.name.split('.').slice(0,-1).join('.')||'video';document.getElementById('msg').textContent='转换中…';var buf=new Uint8Array(await f.arrayBuffer());await ffmpeg.writeFile('in.mp4',buf);await ffmpeg.exec(['-i','in.mp4','-ss',document.getElementById('ss').value,'-t',document.getElementById('dur').value,'-vf','fps='+document.getElementById('fps').value+',scale='+document.getElementById('w').value+':-1','out.gif']);var d=await ffmpeg.readFile('out.gif');lastBlob=new Blob([d.buffer],{type:'image/gif'});document.getElementById('out').innerHTML='<img src="'+URL.createObjectURL(lastBlob)+'">';document.getElementById('dl').disabled=false;document.getElementById('msg').textContent='完成'};
+document.getElementById('retry').onclick=function(){loaded=false;document.getElementById('msg').classList.remove('err');document.getElementById('msg').textContent='重新加载 ffmpeg.wasm 中…';document.getElementById('retry').style.display='none';ensure().then(function(){document.getElementById('msg').textContent='就绪'}).catch(function(e){document.getElementById('msg').textContent='加载失败：'+e.message;document.getElementById('msg').classList.add('err');document.getElementById('retry').style.display=''})};
+document.getElementById('conv').onclick=async function(){try{await ensure()}catch(e){document.getElementById('msg').textContent='加载失败：'+e.message;document.getElementById('msg').classList.add('err');document.getElementById('retry').style.display='';return}var f=document.getElementById('file').files[0];if(!f)return;var name=f.name.split('.').slice(0,-1).join('.')||'video';document.getElementById('msg').textContent='转换中…';var buf=new Uint8Array(await f.arrayBuffer());await ffmpeg.writeFile('in.mp4',buf);await ffmpeg.exec(['-i','in.mp4','-ss',document.getElementById('ss').value,'-t',document.getElementById('dur').value,'-vf','fps='+document.getElementById('fps').value+',scale='+document.getElementById('w').value+':-1','out.gif']);var d=await ffmpeg.readFile('out.gif');lastBlob=new Blob([d.buffer],{type:'image/gif'});document.getElementById('out').innerHTML='<img src="'+URL.createObjectURL(lastBlob)+'">';document.getElementById('dl').disabled=false;document.getElementById('msg').textContent='完成'};
 document.getElementById('dl').onclick=function(){if(!lastBlob)return;var a=document.createElement('a');a.href=URL.createObjectURL(lastBlob);a.download='output.gif';a.click()};
 </script>
 

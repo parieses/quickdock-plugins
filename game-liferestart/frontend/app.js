@@ -67,7 +67,7 @@
       var inp = ev.target; if (inp.tagName !== 'INPUT') return;
       var others = ATTRS.reduce(function (sum, a) {
         if (a.key === inp.dataset.k) return sum;
-        return sum + (+inp.parentNode.querySelector('input[data-k="' + a.key + '"]').value);
+        return sum + (+els.attrs.querySelector('input[data-k="' + a.key + '"]').value);
       }, 0);
       var max = POOL - others;
       if (+inp.value > max) inp.value = max;
