@@ -5,7 +5,7 @@
     "zh-CN": "服务器自查",
     "en-US": "Server Self-Audit"
   },
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "对你自己的服务器做只读暴露面体检：常用端口表扫描（可扩到 65535）、服务指纹与 TLS 证书解析、敏感路径只读 GET/HEAD 探测、未授权访问与匿名口令单次校验；自动保存基线，修复后重跑给出「已拦截 / 仍暴露 / 新增」对比，也可对基线风险点单次只读复验。只做 connect 扫描与 GET/HEAD，不利用、不爆破、不下载数据。",
   "description_i18n": {
     "zh-CN": "对你自己的服务器做只读暴露面体检：常用端口表扫描（可扩到 65535）、服务指纹与 TLS 证书解析、敏感路径只读 GET/HEAD 探测、未授权访问与匿名口令单次校验；自动保存基线，修复后重跑给出「已拦截 / 仍暴露 / 新增」对比，也可对基线风险点单次只读复验。只做 connect 扫描与 GET/HEAD，不利用、不爆破、不下载数据。",
@@ -289,5 +289,5 @@
       }
     }
   ],
-  "changelog": "## v1.1.0\n\n- 加固对比：每轮巡检自动落盘为基线（~/.quickdock/plugin-data/io.github.parieses.server-audit/baselines.json，每主机最近 6 条），修复后重跑自动与上一轮对比，输出「已拦截 / 仍暴露 / 新增」与文本对比报告\n- 快速复验：只针对基线里的风险点各发一次只读请求（路径 GET、Redis PING、端口 connect、TLS 握手、HSTS 头），不重扫端口；20 秒预算，未复验项按「仍暴露」保守计入，绝不误报已拦截\n- 前端新增「加固对比」标签页：基线选择、手动对比、快速复验、存为/删除基线、导出对比报告；概览页显示对比横幅\n- audit.start 新增 compareWith 参数，可指定要对比的基线\n- 修复：RPC 入口不再接受 allowPrivate 参数（内网/回环一律拒绝）；错误路径的 summary.verdict 现在能正确输出\n- 新增 filesystem 权限声明，仅授权插件自己的 plugin-data 目录读写\n\n## v1.0.0\n\n- 首个版本：一条流水线跑完「解析预检 → 端口扫描 → 服务指纹 → 敏感路径 → 未授权校验 → 风险分级」\n- 解析预检：域名 → A 记录，记录开始时间；拒绝回环/内网/链路本地/组播/保留地址（防误扫他人内网）\n- 端口扫描：TCP connect 两阶段（内置常用端口表约 1100 个 → 可选 1-65535 全量），默认并发 500、硬上限 1000，单端口超时 800ms，区分开放/关闭/过滤三态；不用 ICMP、不用 raw socket\n- 服务指纹：TLS 优先（协议版本/套件/ALPN，证书 CN/SAN/颁发者/有效期/签名算法/密钥长度）→ banner 抓取 → HTTP HEAD → 单次协议探测，归类 ssh/ftp/http/https/mysql/redis/mongodb/memcached/docker/es 等\n- 敏感路径：36 条内置路径只读 GET（含随机路径基线与关键词佐证，过滤 404 与软 404 兜底页），正文最多读 1KB 作证据并对口令字段打码\n- 未授权校验：Redis PING、Memcached version、Docker /version、ES /、FTP 匿名登录各单次一次，不分发字典、不并发认证\n- 每项风险附处置建议，可导出纯文本报告\n- 视觉走宿主设计令牌（qd-theme 的 .p-* 组件），深浅色自适应"
+  "changelog": "## v1.1.1\n\n- 修复深色主题下内容区大面积白底：材质模式下透明 iframe 画布继承宿主 `color-scheme: dark` 被 Chromium 刷白；共享主题显式声明 `color-scheme`，配合宿主 `.pf-iframe` 重置为 normal。\n\n## v1.1.0\n\n- 加固对比：每轮巡检自动落盘为基线（~/.quickdock/plugin-data/io.github.parieses.server-audit/baselines.json，每主机最近 6 条），修复后重跑自动与上一轮对比，输出「已拦截 / 仍暴露 / 新增」与文本对比报告\n- 快速复验：只针对基线里的风险点各发一次只读请求（路径 GET、Redis PING、端口 connect、TLS 握手、HSTS 头），不重扫端口；20 秒预算，未复验项按「仍暴露」保守计入，绝不误报已拦截\n- 前端新增「加固对比」标签页：基线选择、手动对比、快速复验、存为/删除基线、导出对比报告；概览页显示对比横幅\n- audit.start 新增 compareWith 参数，可指定要对比的基线\n- 修复：RPC 入口不再接受 allowPrivate 参数（内网/回环一律拒绝）；错误路径的 summary.verdict 现在能正确输出\n- 新增 filesystem 权限声明，仅授权插件自己的 plugin-data 目录读写\n\n## v1.0.0\n\n- 首个版本：一条流水线跑完「解析预检 → 端口扫描 → 服务指纹 → 敏感路径 → 未授权校验 → 风险分级」\n- 解析预检：域名 → A 记录，记录开始时间；拒绝回环/内网/链路本地/组播/保留地址（防误扫他人内网）\n- 端口扫描：TCP connect 两阶段（内置常用端口表约 1100 个 → 可选 1-65535 全量），默认并发 500、硬上限 1000，单端口超时 800ms，区分开放/关闭/过滤三态；不用 ICMP、不用 raw socket\n- 服务指纹：TLS 优先（协议版本/套件/ALPN，证书 CN/SAN/颁发者/有效期/签名算法/密钥长度）→ banner 抓取 → HTTP HEAD → 单次协议探测，归类 ssh/ftp/http/https/mysql/redis/mongodb/memcached/docker/es 等\n- 敏感路径：36 条内置路径只读 GET（含随机路径基线与关键词佐证，过滤 404 与软 404 兜底页），正文最多读 1KB 作证据并对口令字段打码\n- 未授权校验：Redis PING、Memcached version、Docker /version、ES /、FTP 匿名登录各单次一次，不分发字典、不并发认证\n- 每项风险附处置建议，可导出纯文本报告\n- 视觉走宿主设计令牌（qd-theme 的 .p-* 组件），深浅色自适应"
 }
