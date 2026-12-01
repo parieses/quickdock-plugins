@@ -3,6 +3,8 @@
  * 设计令牌：圆角刻度 / 间距刻度 / 排版层级 / 三级表面 / 克制的强调色。 */
 
 :root {
+  /* 显式声明（fork 手工合并）：继承态 dark 的透明画布 iframe 会被 Chromium 刷白 */
+  color-scheme: dark;
   /* ===== 表面（暗色，与 --color-bg-* 同值） ===== */
   --bg-primary: #0c0e13;
   --bg-secondary: #14171f;
@@ -38,8 +40,8 @@
   /* ===== 圆角刻度（与 --radius-xs/sm/md/lg 一一对应） ===== */
   --radius-xs: 4px;
   --radius-sm: 6px;
-  --radius: 6px;        /* 历史别名，值等于 --radius-sm（宿主没有 8px 档） */
-  --radius-md: 10px;    /* 中间档：卡片内的小块容器 */
+  --radius: 6px;        /* 历史别名，值等于 --radius-sm（宿主无此别名） */
+  --radius-md: 8px;    /* 中间档：卡片内的小块容器 */
   --radius-lg: 10px;
   --radius-xl: 14px;
   --radius-pill: 999px;
@@ -102,6 +104,7 @@
 
 /* 浅色主题适配 — 由宿主通过 html[data-theme="light"] 控制 */
 html[data-theme="light"] {
+  color-scheme: light;
   --bg-primary: #f6f7f9;
   --bg-secondary: #ffffff;
   --bg-tertiary: #eef0f4;
