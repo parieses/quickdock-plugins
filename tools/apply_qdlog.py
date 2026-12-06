@@ -13,8 +13,8 @@
   6. panic 的 fmt.Fprintf(os.Stderr, ...) -> qdLogPanic(...)（带栈、记 ERROR，不再散成多行 WARN）
 
 用法：
-  python tools/apply_qdlog.py --dry-run port-scanner
-  python tools/apply_qdlog.py port-scanner
+  python tools/apply_qdlog.py --dry-run wifi-manager
+  python tools/apply_qdlog.py wifi-manager
   python tools/apply_qdlog.py --all
 """
 

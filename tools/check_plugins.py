@@ -24,7 +24,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # 少数类名不用于样式、只作为 JS 的事件钩子（点击后 closest('.p-kill') 之类），不算缺失
 CLASS_ALLOW = {
-    ("port-scanner", "p-kill"),
 }
 
 RUNTIMES = ("native", "goja", "none")

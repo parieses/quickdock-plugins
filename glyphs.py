@@ -62,12 +62,6 @@ GLYPH["ws-tester"] = """
   <path d="M6.8 12h3l1.3-3 2.1 6 1.4-3h3.1"/>
 """
 
-GLYPH["port-scanner"] = """
-  <path d="M8.1 3.4h7.8a2.5 2.5 0 0 1 2.5 2.5v5.5a4 4 0 0 1-2.3 3.6l-.9 4.3a1.2 1.2 0 0 1-1.2 1h-3.9a1.2 1.2 0 0 1-1.2-1l-.9-4.3A4 4 0 0 1 5.6 11.4V5.9a2.5 2.5 0 0 1 2.5-2.5z"/>
-  <path d="M9.9 7.2v3.4" opacity="0.55"/>
-  <path d="M14.1 7.2v3.4" stroke="#008000"/>
-"""
-
 GLYPH["speed-test"] = """
   <path d="M9.8 3.4v10.8"/>
   <path d="M6 10.2l3.8 3.9 3.8-3.9"/>
@@ -242,16 +236,6 @@ GLYPH["image-studio"] = """
   <circle cx="7.4" cy="9.6" r="1.9"/>
   <path d="M3.4 18.4l4-4 2.8 2.8"/>
   <path d="M13.4 18.4l3.8-4.2 3.6 3.6" opacity="0.55"/>
-"""
-
-GLYPH["ocr-tool"] = """
-  <path d="M3.6 7.6V5.4a1.8 1.8 0 0 1 1.8-1.8h2.2"/>
-  <path d="M16.4 3.6h2.2a1.8 1.8 0 0 1 1.8 1.8v2.2"/>
-  <path d="M20.4 16.4v2.2a1.8 1.8 0 0 1-1.8 1.8h-2.2"/>
-  <path d="M7.6 20.4H5.4a1.8 1.8 0 0 1-1.8-1.8v-2.2"/>
-  <path d="M8 9.6h8"/>
-  <path d="M8 13h5.6"/>
-  <path d="M8 16.4h8" opacity="0.55"/>
 """
 
 GLYPH["exif-viewer"] = """
@@ -542,13 +526,6 @@ GLYPH["otp"] = """
   <circle cx="9" cy="9" r="4.5"/>
   <path d="M12.5 12.5l4 4"/>
   <path d="M11 7.5h2M12 6.5v4" stroke="#008000"/>
-"""
-
-GLYPH["vault"] = """
-  <rect x="5" y="10" width="14" height="11" rx="2"/>
-  <path d="M8 10v-2a4 4 0 0 1 8 0v2"/>
-  <circle cx="12" cy="15" r="1.6" fill="#e6e6e6" stroke="none"/>
-  <path d="M12 14v3" opacity="0.55"/>
 """
 
 GLYPH["flashcards"] = """

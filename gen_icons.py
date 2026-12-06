@@ -86,7 +86,6 @@ ACCENT = {
 # 未在此声明的颜色一律白。改图形后这份表要跟着核一遍。
 COLOR_SPEC = {
     "api-mock":        {"#008000": "accent:green"},                          # 已启动
-    "port-scanner":    {"#008000": "accent:green"},                          # 已占用
     "mail-check":      {"#008000": "accent:green"},                          # 邮箱有效
     "hosts-manager":   {"#008000": "accent:green"},                          # 条目已生效
     "site-audit":      {"#008000": "accent:green"},                          # 审计通过
@@ -156,13 +155,13 @@ for _g, _names in {
     "violet": """code-card formatter json-toolbox regex-extractor git-workbench
                  cron-explainer package-check game-tetris game-hextris
                  ascii-art code-runner""".split(),
-    "teal": """api-mock api-loadtest http-client ws-tester port-scanner speed-test netdiag
+    "teal": """api-mock api-loadtest http-client ws-tester speed-test netdiag
                net-traffic mail-check wifi-manager hosts-manager curl-converter game-sudoku game-adarkroom
                geoip control-receiver lan-scanner""".split(),
     "amber": """crypto-toolbox hash-calc jwt-decoder login-tester dir-buster
-                subdomain-enum site-audit game-roguelike otp vault breach-check secrets-scanner disk-shredder""".split(),
+                subdomain-enum site-audit game-roguelike otp breach-check secrets-scanner disk-shredder""".split(),
     "green": "database data-generator disk-analyzer app-manager junk-cleaner game-snake game-gomoku game-proxx xiangqi".split(),
-    "pink": "image-studio ocr-tool exif-viewer image-uploader game-code-snake photo-library md2card video-to-gif".split(),
+    "pink": "image-studio exif-viewer image-uploader game-code-snake photo-library md2card video-to-gif".split(),
 }.items():
     for _n in _names:
         GROUP[_n] = _g

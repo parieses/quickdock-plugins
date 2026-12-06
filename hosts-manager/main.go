@@ -43,6 +43,21 @@ type ExecuteParams struct {
 }
 
 func main() {
+	// 提权子进程模式：`system-tools.exe --apply-hosts <临时文件>`。
+	// 必须在 RPC 循环之前分流——这条路径由 ShellExecuteExW(runas) 拉起，
+	// 没有 stdin/stdout 管道，走正常协议会直接卡在 ReadString 上。
+	if len(os.Args) > 1 && os.Args[1] == applyHostsFlag {
+		arg := ""
+		if len(os.Args) > 2 {
+			arg = os.Args[2]
+		}
+		if err := elevatedApplyCLI(arg); err != nil {
+			fmt.Fprintln(os.Stderr, "apply-hosts:", err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	qdLogStart()
 	defer qdLogExit()
 	reader := bufio.NewReader(os.Stdin)

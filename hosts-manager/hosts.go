@@ -18,6 +18,10 @@ func handleHostsCommand(id json.RawMessage, cmd string, input map[string]interfa
 		hostsToggle(id, input)
 	case "hosts-add":
 		hostsAdd(id, input)
+	case "hosts-update":
+		hostsUpdate(id, input)
+	case "hosts-delete":
+		hostsDelete(id, input)
 	case "hosts-save":
 		hostsSave(id, input)
 	default:
@@ -51,12 +55,30 @@ func uncommentHostsLine(line string) string {
 // 权限，而该文件常被 Defender / DNS 客户端 / 安全软件以不允许删除的共享
 // 模式打开——即使宿主已用管理员身份运行，os.Rename 仍会返回
 // "rename ... hosts: Access is denied"，功能完全不可用。同仓库的
-// port-scanner / wifi-manager 一直是 os.WriteFile 原地写，没有这个问题。
+// wifi-manager 一直是 os.WriteFile 原地写，没有这个问题。
 //
 // 原地 O_TRUNC 只要求已有文件的 WRITE 权限，不删除、不重命名，因此原文件的
 // ACL / 属性 / 硬链接全部保持不变。原子性改用 hosts.bak 兜底：hosts 通常
 // 只有几 KB，写一半崩溃时可直接从备份恢复。
 func writeHostsFile(path, content string) error {
+	err := writeHostsFileDirect(path, content)
+	if err == nil {
+		return nil
+	}
+	// 普通权限下写系统 hosts 必然被系统拒绝（宿主清单是 asInvoker，不随宿主提权）。
+	// 这里补一次 UAC：把同一份内容交给「提权后的自己」写，用户点「是」即生效。
+	// 只对权限类错误弹授权框，其他错误（磁盘满、文件被独占）弹了也没用。
+	if isElevated() || !isPermissionErr(err) {
+		return err
+	}
+	if eerr := applyHostsElevated(content); eerr != nil {
+		return fmt.Errorf("%w（提权写入也失败：%v）", err, eerr)
+	}
+	return nil
+}
+
+// writeHostsFileDirect 真正落盘的写入，不提权。提权子进程也调它。
+func writeHostsFileDirect(path, content string) error {
 	// 1. 备份原文件（尽力而为，失败不阻断）
 	if data, rerr := os.ReadFile(path); rerr == nil {
 		_ = os.WriteFile(path+".bak", data, 0644)
@@ -75,7 +97,7 @@ func writeHostsFile(path, content string) error {
 	// 3. 原地截断写入并落盘，不产生临时文件、不做 rename
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_TRUNC, 0644)
 	if err != nil {
-		return fmt.Errorf("打开 hosts 文件失败（需以管理员身份运行宿主，或被安全软件占用）: %w", err)
+		return fmt.Errorf("打开 hosts 文件失败: %w", err)
 	}
 	if _, err = f.WriteString(content); err != nil {
 		f.Close()
@@ -135,9 +157,10 @@ func hostsList(id json.RawMessage) {
 	}
 
 	respond(id, map[string]interface{}{
-		"path":    path,
-		"entries": entries,
-		"raw":     strings.Join(rawLines, "\n"),
+		"path":     path,
+		"entries":  entries,
+		"raw":      strings.Join(rawLines, "\n"),
+		"elevated": isElevated(), // 前端据此提示「修改时将弹出 UAC」
 	})
 }
 
@@ -184,29 +207,33 @@ func hostsToggle(id json.RawMessage, input map[string]interface{}) {
 	})
 }
 
+// validateHostPair 校验一条 hosts 映射的 ip / host。
+// add 与 update 共用同一套规则，避免编辑入口绕过添加时的注入检查。
+func validateHostPair(ip, host string) error {
+	if ip == "" || host == "" {
+		return fmt.Errorf("需要 ip 和 host 参数")
+	}
+	parsedIP := net.ParseIP(ip)
+	if parsedIP == nil {
+		return fmt.Errorf("无效的 IP 地址: %s", ip)
+	}
+	// host 不能包含换行/制表符等注入字符
+	if strings.ContainsAny(host, "\n\r\t#|&") || strings.HasPrefix(host, "#") {
+		return fmt.Errorf("host 包含非法字符")
+	}
+	// 拒绝未指定 / 组播地址等异常 DNS 指向
+	if parsedIP.IsUnspecified() || parsedIP.IsMulticast() {
+		return fmt.Errorf("拒绝操作：不允许的 IP 类型")
+	}
+	return nil
+}
+
 func hostsAdd(id json.RawMessage, input map[string]interface{}) {
 	ip, _ := input["ip"].(string)
 	host, _ := input["host"].(string)
 
-	if ip == "" || host == "" {
-		respondError(id, -1, "需要 ip 和 host 参数")
-		return
-	}
-
-	// 输入验证：IP 必须是合法 IP 地址
-	if net.ParseIP(ip) == nil {
-		respondError(id, -1, "无效的 IP 地址: "+ip)
-		return
-	}
-	// host 不能包含换行/制表符等注入字符
-	if strings.ContainsAny(host, "\n\r\t#|&") || strings.HasPrefix(host, "#") {
-		respondError(id, -1, "host 包含非法字符")
-		return
-	}
-	// 拒绝本地回环/广播地址等异常 DNS 指向
-	parsedIP := net.ParseIP(ip)
-	if parsedIP.IsUnspecified() || parsedIP.IsMulticast() {
-		respondError(id, -1, "拒绝操作：不允许的 IP 类型")
+	if err := validateHostPair(ip, host); err != nil {
+		respondError(id, -1, err.Error())
 		return
 	}
 
@@ -234,6 +261,98 @@ func hostsAdd(id json.RawMessage, input map[string]interface{}) {
 	respond(id, map[string]interface{}{"success": true, "ip": ip, "host": host})
 }
 
+// lineIndex 从 input 里取行号。返回 ok=false 表示条目没有携带有效行号——
+// 这类条目绝不能当成第 0 行处理（曾因此把文件头的 "# Copyright" 注释掉）。
+func lineIndex(input map[string]interface{}) (int, bool) {
+	v, exists := input["line"]
+	if !exists {
+		return 0, false
+	}
+	f, ok := v.(float64)
+	if !ok {
+		return 0, false
+	}
+	idx := int(f)
+	if idx < 0 {
+		return 0, false
+	}
+	return idx, true
+}
+
+// hostsUpdate 改写已有条目的 IP / 主机名，保留该行原来的启用状态。
+func hostsUpdate(id json.RawMessage, input map[string]interface{}) {
+	lineIdx, ok := lineIndex(input)
+	if !ok {
+		respondError(id, -1, "缺少有效的 line 参数")
+		return
+	}
+	ip, _ := input["ip"].(string)
+	host, _ := input["host"].(string)
+	if err := validateHostPair(ip, host); err != nil {
+		respondError(id, -1, err.Error())
+		return
+	}
+
+	path := hostsPath()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		respondError(id, -1, "读取 hosts 文件失败: "+err.Error())
+		return
+	}
+	lines := strings.Split(string(data), "\n")
+	if lineIdx >= len(lines) {
+		respondError(id, -1, fmt.Sprintf("行号 %d 超出范围", lineIdx))
+		return
+	}
+
+	old := strings.TrimSpace(lines[lineIdx])
+	disabled := strings.HasPrefix(old, "#")
+	// 保留原行尾的 CR（Windows 文件用 CRLF，Split 后每行留一个 \r）
+	cr := ""
+	if strings.HasSuffix(lines[lineIdx], "\r") {
+		cr = "\r"
+	}
+	body := ip + "\t" + host
+	if disabled {
+		body = "# " + body
+	}
+	lines[lineIdx] = body + cr
+
+	if err := writeHostsFile(path, strings.Join(lines, "\n")); err != nil {
+		respondError(id, -1, "写入 hosts 文件失败: "+err.Error())
+		return
+	}
+	respond(id, map[string]interface{}{"success": true, "line": lineIdx})
+}
+
+// hostsDelete 删除一条 hosts 条目所在行。
+func hostsDelete(id json.RawMessage, input map[string]interface{}) {
+	lineIdx, ok := lineIndex(input)
+	if !ok {
+		respondError(id, -1, "缺少有效的 line 参数")
+		return
+	}
+
+	path := hostsPath()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		respondError(id, -1, "读取 hosts 文件失败: "+err.Error())
+		return
+	}
+	lines := strings.Split(string(data), "\n")
+	if lineIdx >= len(lines) {
+		respondError(id, -1, fmt.Sprintf("行号 %d 超出范围", lineIdx))
+		return
+	}
+
+	lines = append(lines[:lineIdx], lines[lineIdx+1:]...)
+	if err := writeHostsFile(path, strings.Join(lines, "\n")); err != nil {
+		respondError(id, -1, "写入 hosts 文件失败: "+err.Error())
+		return
+	}
+	respond(id, map[string]interface{}{"success": true, "line": lineIdx})
+}
+
 func hostsSave(id json.RawMessage, input map[string]interface{}) {
 	entriesRaw, ok := input["entries"].([]interface{})
 	if !ok {
@@ -250,16 +369,21 @@ func hostsSave(id json.RawMessage, input map[string]interface{}) {
 	}
 	lines := strings.Split(string(data), "\n")
 
-	// 遍历 entries 更新 hosts 文件的行状态
+	// 遍历 entries 更新 hosts 文件的行状态。
+	// 没有有效行号的条目（例如前端刚 push 进去、还没写过盘的新条目）必须跳过：
+	// 早期把它当第 0 行处理，会把文件头注释 "# Copyright" 反注释掉，而新条目
+	// 根本没写进去。新增请走 hosts-add。
 	for _, raw := range entriesRaw {
 		entry, ok := raw.(map[string]interface{})
 		if !ok {
 			continue
 		}
-		lineFloat, _ := entry["line"].(float64)
-		lineIdx := int(lineFloat)
+		lineIdx, ok := lineIndex(entry)
+		if !ok {
+			continue
+		}
 		enabled, _ := entry["enabled"].(bool)
-		if lineIdx < 0 || lineIdx >= len(lines) {
+		if lineIdx >= len(lines) {
 			continue
 		}
 		trimmed := strings.TrimSpace(lines[lineIdx])

@@ -787,7 +787,7 @@ if (!path) return            // 用户取消
 - 不要用 `%APPDATA%` / `os.UserConfigDir()` 作为**首选**位置：它常被「已知文件夹移动」重定向到 OneDrive / 网盘，SQLite（WAL）在重定向目录下会锁失效甚至损坏；只在主目录取不到时兜底
 - **首次运行要迁移历史数据**：按 `安装目录/<name>`、`安装目录/data/<name>`、`plugins/<id>/<name>`、`plugins/<id>.bak.*/<name>` 的顺序找老文件，搬到新目录（复制或 rename，目标已存在就不动），用户才不会有「升级即失忆」的体感
 
-native 插件的最小实现（每个插件自带一份，无需公共包；`database` / `http-client` / `control-receiver` / `ocr-tool` / `photo-library` 均已按此改造）：
+native 插件的最小实现（每个插件自带一份，无需公共包；`database` / `http-client` / `control-receiver` / `photo-library` 均已按此改造）：
 
 ```go
 const pluginID = "io.github.parieses.my-plugin"
@@ -1281,10 +1281,10 @@ window.addEventListener('message', (e) => {
 沿用宿主日志的写法：关键信息用 `k=v`，多个字段空格分隔，耗时用 `38ms` / `1.2s` / `650µs`。
 
 ```
-[I] [plugin:io.github.parieses.port-scanner] 命令开始 command=port-check id=2
-[I] [plugin:io.github.parieses.port-scanner] port-check 完成 耗时=1ms
-[E] [plugin:io.github.parieses.port-scanner] scan 失败 code=-32603 msg=permission denied 耗时=3.20s
-[W] [plugin:io.github.parieses.port-scanner] 命令耗时偏高 耗时=12.4s（宿主默认 20s 超时，可调 plugin.json backend.timeout）
+[I] [plugin:io.github.parieses.wifi-manager] 命令开始 command=wifi-scan id=2
+[I] [plugin:io.github.parieses.wifi-manager] wifi-scan 完成 耗时=1ms
+[E] [plugin:io.github.parieses.wifi-manager] scan 失败 code=-32603 msg=permission denied 耗时=3.20s
+[W] [plugin:io.github.parieses.wifi-manager] 命令耗时偏高 耗时=12.4s（宿主默认 20s 超时，可调 plugin.json backend.timeout）
 ```
 
 ### 现成实现（直接复用，别重写）
@@ -1419,7 +1419,7 @@ native 侧的关键设计（改之前先看 `qdlog.go` 顶部注释）：
 | text-encoder | Base64 / URL / HTML 编解码，MD5 / SHA1 / SHA256 / SHA512 哈希与 HMAC 签名，Base64 图片识别预览，2/8/10/16 进制互转与字节单位换算 |
 | time-converter | Unix 时间戳 / ISO 8601 / 中文日期 / 相对时间互转，支持任意时区偏移输出 |
 
-**Pure Frontend 插件（`runtime: none`，纯前端经宿主桥接调 Host API）** — 共 37 个
+**Pure Frontend 插件（`runtime: none`，纯前端经宿主桥接调 Host API）** — 共 36 个
 | 插件 ID | 功能 | 演示的宿主能力 |
 |---|---|---|
 | ascii-art | 图片转字符画（亮度映射到字符集），或输入文字生成 ASCII 艺术字（figlet 风格）。 | 纯前端 |
@@ -1455,12 +1455,11 @@ native 侧的关键设计（改之前先看 `qdlog.go` 顶部注释）：
 | rmb-upper | 数字金额转中文大写（壹贰叁…），财务报销、开票、合同的刚需小工具 | 纯前端 |
 | type-trainer | 开发者向打字训练器：英文 / 中文 / 代码 / 导入四种模式，支持导入 TXT 字库，实时统计 WPM 与准确率，本地记录历史与最佳成绩 | 纯前端 |
 | unit-converter | 长度 / 面积 / 体积 / 重量 / 温度 / 速度 / 数据存储 / 时间 / 压力 / 能量 / 功率 / 角度 共 12 类单位实时互转，输入一个值即列出该类别全部换算结果 | 纯前端 |
-| vault | 本地加密密码库：主密码解锁，AES-GCM 加密存储，支持导出/导入加密备份文件。数据不出本机。 | 纯前端 |
 | video-to-gif | 浏览器内把视频片段转换为 GIF 动图，基于 ffmpeg.wasm，可调起止时间、尺寸与帧率，数据不出本机。 | 纯前端 |
 | word-count | 实时统计文本的字数、词数、行数、段落数、字节数与阅读时长，支持中英文混合。 | 纯前端 |
 | xiangqi | 单机中国象棋，完整走子与吃子规则，含基于局面评估的简易 AI 对手。 | 纯前端 |
 
-**Native 插件（`runtime: native`，自带 Go 源码 + 编译产物）** — 共 39 个
+**Native 插件（`runtime: native`，自带 Go 源码 + 编译产物）** — 共 37 个
 | 插件 ID | 功能 |
 |---|---|
 | activity-timeline | 按日期段还原电脑使用痕迹：登录解锁、软件启动、U 盘接入、文件打开、删除与系统变更 |
@@ -1478,7 +1477,7 @@ native 侧的关键设计（改之前先看 `qdlog.go` 顶部注释）：
 | geoip | 查询 IP 的地理位置、运营商、时区与坐标，支持指定 IP 或查询本机公网 IP。 |
 | git-workbench | Git 仓库一体化工作台：仓库浏览、二分定位 bug 引入提交、三方合并冲突可视化解决、代码演化时间轴、历史改写（改作者/删敏感文件）、仓库体检与知识孤岛识别。 |
 | hash-calc | 计算文件的 MD5/SHA1/SHA256/SHA512 摘要，结果一键复制 |
-| hosts-manager | 管理系统 hosts 文件条目，一键启用/禁用/新增 |
+| hosts-manager | 管理系统 hosts 文件条目：一键启用/禁用、新增、行内编辑 IP 与主机名、删除 |
 | http-client | 轻量 HTTP 请求调试客户端：项目管理请求、目录与文档树、环境变量与 {{var}} 替换、请求历史重放、Postman 集合导入。数据独立存储。 |
 | image-studio | 仿 Squoosh 实时对比：左右预览对比，质量滑块、缩放(锁定比例/百分比/预设)、旋转/翻转、亮度/对比度/饱和度调整，实时预览文件大小与压缩率 |
 | junk-cleaner | 扫描并清理系统垃圾文件：临时文件/更新缓存/缩略图缓存/预读取/崩溃转储等，安全只读扫描+确认后删除 |
@@ -1487,11 +1486,9 @@ native 侧的关键设计（改之前先看 `qdlog.go` 顶部注释）：
 | mail-check | 邮箱足迹与有效性检查：全量 123 站探测（参考 holehe 适配，Gravatar/GitHub/ProtonMail/Spotify 等已校准，其余逐步补），语法 / MX / SMTP 有效性验证 |
 | net-traffic | 每秒采样的本机流量监控：实时上下行速率与 5 分钟曲线、按网卡拆分、会话累计与峰值，以及按程序聚合的上传/下载速率与累计（TCP 精确字节计量，需管理员权限）；可切换到逐条连接视图查看进程、地址、状态与每条 TCP 连接的速率。 |
 | netdiag | 将 Ping 监视、路由追踪、局域网扫描、IP 归属地、端口指纹五个网络工具合并为单一插件，按需切换标签页，共享一个原生子进程 |
-| ocr-tool | 基于 PaddleOCR (ONNX) 的离线文字识别，支持中英文，首次使用自动下载约 178MB 模型（ModelScope 镜像），之后完全离线运行，跨 Windows / macOS / Linux。 |
 | package-check | 输入包名，并发查询 npm / PyPI / Composer / Go 四个仓库的版本信息；并基于 OSV.dev 查询包版本的已知漏洞（CVE / 安全公告） |
 | pdf-toolkit | PDF 处理工具箱：合并/拆分/压缩/加水印/提取图片，无需安装 Adobe Acrobat |
 | photo-library | 选择本地文件夹，网格缩略图浏览照片，按日期/文件夹筛选，点击查看 EXIF 拍摄信息与参数 |
-| port-scanner | 检查端口占用，显示进程名和 PID |
 | secrets-scanner | 扫描项目目录，找出意外硬编码的密钥、私钥、token、密码字段与身份证号等敏感信息，防止它们被提交进仓库或泄露 |
 | server-audit | 对你自己的服务器做只读暴露面体检：常用端口表扫描（可扩到 65535）、服务指纹与 TLS 证书解析、敏感路径只读 GET/HEAD 探测、未授权访问与匿名口令单次校验；自动保存基线，修复后重跑给出「已拦截 / 仍暴露 / 新增」对比，也可对基线风险点单次只读复验。只做 connect 扫描与 GET/HEAD，不利用、不爆破、不下载数据。 |
 | service-manager | 查看本机 Windows 服务列表，按名称筛选，并启动 / 停止 / 重启服务。 |
@@ -1503,7 +1500,7 @@ native 侧的关键设计（改之前先看 `qdlog.go` 顶部注释）：
 | wifi-manager | 查看网络列表、WiFi 密码、连接状态 |
 | ws-tester | 连接 ws/wss 服务，发送消息并实时查看返回的帧，支持多连接与历史 |
 
-> 以上 85 个插件均在本仓库根目录各有独立子目录（ID 为 `io.github.parieses.*`），代码可直接复用。goja/none 插件演示「零宿主依赖、纯 JS 自包含」的外部化样板；native 插件演示「Go 源码 vendor + 自编译 entry exe」模式（`build.py` 直接在插件目录 `go build`）。完整 goja 模板见上文「完整示例」。
+> 以上 82 个插件均在本仓库根目录各有独立子目录（ID 为 `io.github.parieses.*`），代码可直接复用。goja/none 插件演示「零宿主依赖、纯 JS 自包含」的外部化样板；native 插件演示「Go 源码 vendor + 自编译 entry exe」模式（`build.py` 直接在插件目录 `go build`）。完整 goja 模板见上文「完整示例」。
 
 <!--DEVGUIDE_PLUGINS_END-->
 
@@ -1522,4 +1519,3 @@ native 侧的关键设计（改之前先看 `qdlog.go` 顶部注释）：
 - **native 插件完整范例**：
   - `pdf-toolkit/` —— 含合并/拆分/压缩/水印/提取图片/PDF 信息，演示了「多选文件选择 + 目录输出 + 自带 pdfcpu.exe + pickFolder 后端命令」全套实战模式。
   - `hosts-manager/` —— 演示 native 插件「vendor Go 源码 + build.py 自动编译 entry exe」模式。
-  - `ocr-tool/` —— 演示 native 插件调用大模型/外部推理后端（`PaddleOCR` ONNX）的离线识别模式。

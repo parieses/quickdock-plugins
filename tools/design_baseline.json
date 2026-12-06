@@ -29,8 +29,6 @@
     "markdown-preview:15": "语义尺寸（markdown 标题层级 / 统计数值 / 展示数字 / 图标）",
     "markdown-preview:17": "语义尺寸（markdown 标题层级 / 统计数值 / 展示数字 / 图标）",
     "netdiag:15": "语义尺寸（markdown 标题层级 / 统计数值 / 展示数字 / 图标）",
-    "ocr-tool:15": "语义尺寸（markdown 标题层级 / 统计数值 / 展示数字 / 图标）",
-    "ocr-tool:18": "语义尺寸（markdown 标题层级 / 统计数值 / 展示数字 / 图标）",
     "otp:22": "语义尺寸（markdown 标题层级 / 统计数值 / 展示数字 / 图标）",
     "pdf-toolkit:24": "语义尺寸（markdown 标题层级 / 统计数值 / 展示数字 / 图标）",
     "rmb-upper:22": "语义尺寸（markdown 标题层级 / 统计数值 / 展示数字 / 图标）",
@@ -78,9 +76,6 @@
   },
   "login-tester": {
     "p-head-title": "存量待迁移"
-  },
-  "port-scanner": {
-    "p-empty": "存量待迁移"
   },
   "service-manager": {
     "badge": "存量待迁移"
