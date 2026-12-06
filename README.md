@@ -151,7 +151,7 @@
 |------|------|------|
 | [IP 归属地](./geoip/) | 1.0.8 | 查询 IP 的地理位置、运营商、时区与坐标，支持指定 IP 或查询本机公网 IP。 |
 | [WebSocket 测试](./ws-tester/) | 1.0.8 | 连接 ws/wss 服务，发送消息并实时查看返回的帧，支持多连接与历史 |
-| [qpm接收端](./control-receiver/) | 1.3.4 | 手机屏幕镜像接收端 + 控制端：连接 QuestPhoneMirror 发送端实时显示画面，鼠标点击/拖拽反向操控真机；支持加密通道、剪贴板双向同步、文件上传手机与投屏统计（配套手机端发送端见 https://github.com/parieses/QuestPhoneMirror） |
+| [qpm接收端](./control-receiver/) | 1.4.1 | 手机屏幕镜像接收端 + 控制端：连 QuestPhoneMirror 发送端实时显示画面，鼠标点击/拖拽反向操控真机；新版手机端走 WebRTC 视频轨硬解，旧版 TCP 裸流通路同时保留；支持加密通道、剪贴板双向同步、文件上传手机与投屏统计（配套手机端见 https://github.com/parieses/QuestPhoneMirror） |
 | [子域名枚举](./subdomain-enum/) | 1.0.8 | 被动收集域名子域名（证书透明日志 CertSpotter / crt.sh + HackerTarget + urlscan + rapiddns + AlienVault OTX），可选并发解析 A 记录筛选存活 |
 | [实时流量监控](./net-traffic/) | 1.2.3 | 每秒采样的本机流量监控：实时上下行速率与 5 分钟曲线、按网卡拆分、会话累计与峰值，以及按程序聚合的上传/下载速率与累计（TCP 精确字节计量，需管理员权限）；可切换到逐条连接视图查看进程、地址、状态与每条 TCP 连接的速率。 |
 | [局域网设备扫描](./lan-scanner/) | 1.0.4 | 扫描你所在局域网里的在线设备：自动识别网段，并发探测存活、主机名、MAC 与厂商、开放端口，用于查陌生设备和找 NAS / 打印机地址。只读，只扫你自己的网段 |
