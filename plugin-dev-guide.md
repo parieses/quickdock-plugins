@@ -1459,7 +1459,7 @@ native 侧的关键设计（改之前先看 `qdlog.go` 顶部注释）：
 | word-count | 实时统计文本的字数、词数、行数、段落数、字节数与阅读时长，支持中英文混合。 | 纯前端 |
 | xiangqi | 单机中国象棋，完整走子与吃子规则，含基于局面评估的简易 AI 对手。 | 纯前端 |
 
-**Native 插件（`runtime: native`，自带 Go 源码 + 编译产物）** — 共 37 个
+**Native 插件（`runtime: native`，自带 Go 源码 + 编译产物）** — 共 38 个
 | 插件 ID | 功能 |
 |---|---|
 | activity-timeline | 按日期段还原电脑使用痕迹：登录解锁、软件启动、U 盘接入、文件打开、删除与系统变更 |
@@ -1497,10 +1497,11 @@ native 侧的关键设计（改之前先看 `qdlog.go` 顶部注释）：
 | startup-manager | 查看并启停本机开机启动项，覆盖注册表 Run 键与「启动」文件夹中的快捷方式。 |
 | subdomain-enum | 被动收集域名子域名（证书透明日志 CertSpotter / crt.sh + HackerTarget + urlscan + rapiddns + AlienVault OTX），可选并发解析 A 记录筛选存活 |
 | system-info | neofetch 式一键采集本机操作系统、CPU、内存、显卡、磁盘与运行时长等信息。 |
+| wb-insight | 只读扫描本机 WorkBuddy 会话数据：Token 用量、请求趋势、模型与项目占用、会话体积排行，零凭据、零写操作、不联网 |
 | wifi-manager | 查看网络列表、WiFi 密码、连接状态 |
 | ws-tester | 连接 ws/wss 服务，发送消息并实时查看返回的帧，支持多连接与历史 |
 
-> 以上 82 个插件均在本仓库根目录各有独立子目录（ID 为 `io.github.parieses.*`），代码可直接复用。goja/none 插件演示「零宿主依赖、纯 JS 自包含」的外部化样板；native 插件演示「Go 源码 vendor + 自编译 entry exe」模式（`build.py` 直接在插件目录 `go build`）。完整 goja 模板见上文「完整示例」。
+> 以上 83 个插件均在本仓库根目录各有独立子目录（ID 为 `io.github.parieses.*`），代码可直接复用。goja/none 插件演示「零宿主依赖、纯 JS 自包含」的外部化样板；native 插件演示「Go 源码 vendor + 自编译 entry exe」模式（`build.py` 直接在插件目录 `go build`）。完整 goja 模板见上文「完整示例」。
 
 <!--DEVGUIDE_PLUGINS_END-->
 

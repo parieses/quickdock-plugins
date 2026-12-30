@@ -17,9 +17,9 @@
   gap: 5px;
   height: 28px;
   padding: 0 11px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
-  background: none;
+  background: var(--bg-tertiary);
   color: var(--text-secondary);
   font-family: inherit;
   font-size: var(--fs-sm);
@@ -46,22 +46,23 @@
   outline-offset: 1px;
 }
 
-/* 主按钮 - 强调操作 */
+/* 主按钮：与宿主 CTA 同口径，中性控件底 + 略强描边，不再用靛蓝/白色实心块 */
 .btn-primary {
-  background: var(--accent-solid);
-  border-color: var(--accent-solid);
-  color: #fff;
+  background: var(--bg-tertiary);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
 }
 
 .btn-primary:hover {
-  background: var(--accent-solid-hover);
-  border-color: var(--accent-solid-hover);
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
 }
 
 /* 危险按钮 */
 .btn-danger {
   background: var(--danger-soft);
-  border-color: var(--danger);
+  border-color: var(--danger-border);
   color: var(--danger);
 }
 
@@ -73,12 +74,12 @@
 /* 成功按钮 */
 .btn-success {
   background: var(--success-soft);
-  border-color: var(--success);
+  border-color: var(--success-border);
   color: var(--success);
 }
 
 .btn-success:hover {
-  background: var(--success);
+  background: var(--success-solid);
   color: #fff;
 }
 
@@ -96,17 +97,18 @@
 
 /* 激活/选中态按钮：用于「分段切换」「模式切换」等可切换按钮。
  * 语义是「当前选中」，不是「强调主操作」——主操作用 .btn-primary。
- * 与 .p-btn.is-on 同款：淡蓝底 + accent 文字 + accent-line 边线。 */
+ * 与宿主 .qd-btn.is-on、.p-btn.is-on 同款：中性高亮 + 细描边 + 正文色。 */
 .btn-toggle {
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
-  color: var(--accent);
+  background: var(--select-bg);
+  border-color: var(--hairline);
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px var(--hairline);
 }
 
 .btn-toggle:hover {
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
-  color: var(--accent);
+  background: var(--bg-active);
+  border-color: var(--hairline);
+  color: var(--text-primary);
 }
 
 /* 尺寸变体：高度严格递减，别按字号反推 */
@@ -174,18 +176,20 @@
 /* 有底色的变体：保留语义色、压到淡底，别整块降 opacity ——
  * 白色文字降到 45% 在浅色主题里等于隐形（video-to-gif 的「转换」曾整块消失）。 */
 .btn-primary:disabled, .btn-primary.disabled {
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
-  color: var(--accent);
+  background: none;
+  border-color: var(--border);
+  color: var(--text-disabled);
 }
 
 .btn-danger:disabled, .btn-danger.disabled {
   background: var(--danger-soft);
+  border-color: var(--danger-border);
   color: var(--danger);
 }
 
 .btn-success:disabled, .btn-success.disabled {
   background: var(--success-soft);
+  border-color: var(--success-border);
   color: var(--success);
 }
 
@@ -277,10 +281,11 @@ textarea.input {
 .select:focus,
 .textarea:focus {
   outline: none;
-  border-color: var(--focus-border);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
-/* 键盘 Tab 聚焦输入框与鼠标点击走同一套：只换 1px 中性边框，不外扩光环。
+/* 与宿主 .qd-input:focus 同款：accent 边 + 3px 柔光环；
    按钮的 :focus-visible outline 见「按钮体系」，无障碍需要，仍然保留。 */
 
 .input::placeholder,
@@ -346,7 +351,8 @@ textarea.input {
 .input-xxs:focus,
 .select-xxs:focus,
 .textarea-xxs:focus {
-  border-color: var(--focus-border);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 .select {
@@ -423,11 +429,11 @@ textarea.input {
 }
 
 .table tbody tr.selected {
-  background: var(--accent-soft);
+  background: var(--select-bg);
 }
 
 .table tbody tr.selected td {
-  color: var(--accent);
+  color: var(--text-primary);
 }
 
 /* 斑马纹 */
@@ -815,9 +821,10 @@ textarea.input {
  * ========================================================== */
 
 .card {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  background: var(--card-bg);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  box-shadow: var(--card-highlight);
   overflow: hidden;
 }
 
@@ -867,26 +874,31 @@ textarea.input {
 .badge-default {
   background: var(--bg-tertiary);
   color: var(--text-secondary);
+  border: 1px solid var(--hairline);
 }
 
 .badge-accent {
   background: var(--accent-soft);
   color: var(--accent);
+  border: 1px solid var(--accent-line);
 }
 
 .badge-success {
   background: var(--success-soft);
   color: var(--success);
+  border: 1px solid var(--success-border);
 }
 
 .badge-warning {
   background: var(--warning-soft);
   color: var(--warning);
+  border: 1px solid var(--warning-border);
 }
 
 .badge-danger {
   background: var(--danger-soft);
   color: var(--danger);
+  border: 1px solid var(--danger-border);
 }
 
 /* 方角徽章：用于表格单元格内的类型标记（表/视图/主键/唯一键）。
@@ -1045,9 +1057,9 @@ textarea.input {
   max-width: 92vw;
   max-height: 88vh;
   overflow: auto;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-xl);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-2);
   animation: slideUp 200ms ease;
 }

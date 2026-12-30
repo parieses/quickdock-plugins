@@ -81,7 +81,7 @@
   cursor: pointer;
 }
 .re-btn:hover { background: var(--bg-hover); }
-.re-btn-primary { background: var(--accent-solid); color: #fff; border-color: var(--accent-solid); }
+.re-btn-primary { background: var(--bg-tertiary); color: var(--text-primary); border-color: var(--border-strong); }
 .re-btn-primary:hover { background: var(--accent-hover); }
 .re-btn-sm { height: 26px; padding: 0 10px; font-size: 11px; }
 
@@ -161,7 +161,7 @@
   cursor: pointer;
 }
 .re-mode-btn:hover { background: var(--bg-hover); }
-.re-mode-btn.active { background: var(--accent-solid); color: #fff; border-color: var(--accent-solid); }
+.re-mode-btn.active { background: var(--select-bg); color: var(--text-primary); border-color: var(--hairline); }
 
 /* 替换输入 */
 .re-replace-wrap {

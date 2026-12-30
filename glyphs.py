@@ -69,6 +69,14 @@ GLYPH["speed-test"] = """
   <path d="M19.8 5.6a11.2 11.2 0 0 1 0 15.2" opacity="0.3"/>
 """
 
+GLYPH["wb-insight"] = """
+  <path d="M4 20.4h16"/>
+  <path d="M6.6 20v-5.6"/>
+  <path d="M11 20v-9.4"/>
+  <path d="M15.4 20V7.2"/>
+  <path d="M5.4 12.4l5.2-4.2 4.2 2.4 4.6-5.4" opacity="0.55"/>
+"""
+
 GLYPH["netdiag"] = """
   <circle cx="12" cy="12" r="9" opacity="0.3"/>
   <circle cx="12" cy="12" r="5.2" opacity="0.55"/>

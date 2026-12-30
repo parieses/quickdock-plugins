@@ -51,32 +51,40 @@ python tools/check_plugins.py         # 资源引用缺失、未定义 CSS 变�
 
 | 语义 | 变量 | 深色 | 浅色（`html[data-theme="light"]`） |
 |---|---|---|---|
-| 应用底 | `--bg-primary` | `#0f1116` | `#f5f6f8` |
-| 卡片/页头 | `--bg-secondary` | `#151920` | `#ebedf1` |
-| 控件底 | `--bg-tertiary` | `#1c2029` | `#e3e6eb` |
-| hover | `--bg-hover` | `#1f242e` | `#e1e4e9` |
-| 选中/按下 | `--bg-active` | `#262d39` | `#d7dbe2` |
-| 正文 | `--text-primary` | `#e6e9ef` | `#1f242c` |
-| 次要 | `--text-secondary` | `#a1a8b4` | `#565e6b` |
-| 弱 | `--text-muted` | `#6f7784` | `#737b88` |
-| 禁用/占位 | `--text-disabled` / `--text-placeholder` | `#565d68` | `#a2a8b0` |
-| 分隔线 | `--border` | `#22272f` | `#d8dce2` |
-| hover 描边 | `--border-strong` | `#2e3440` | `#c6cbd3` |
-| 强调 | `--accent` / `--accent-hover` | `#5b8cff` / `#4a7af0` | 同 |
-| 强调淡底/描边 | `--accent-soft` / `--accent-line` | `.10` / `.45` | `.08` / `.5` |
-| 成功 | `--success` / `--success-soft` | `#22c55e` / `.12` | 同 |
-| 危险 | `--danger` / `--danger-soft` | `#ef4444` / `.12` | `/ .10` |
-| 警告 | `--warning` / `--warning-soft` | `#f59e0b` / `.12` | `/ .14` |
+| 应用底 | `--bg-primary` | `#0d0d0f` | `#f4f6fa` |
+| 卡片/页头 | `--bg-secondary` | `#111319` | `#f8f9fc` |
+| 控件底 | `--bg-tertiary` | `#1d212c` | `#ffffff` |
+| hover | `--bg-hover` | `rgba(255,255,255,.055)` | `rgba(20,28,48,.04)` |
+| 选中/按下 | `--bg-active` | `rgba(255,255,255,.10)` | `rgba(20,28,48,.08)` |
+| 内容卡 / 顶光 | `--card-bg` / `--card-highlight` | `#161922` / 白 7% 内顶光 | `#ffffff` / 白 85% 内顶光 |
+| 选中行底 | `--select-bg` | `rgba(255,255,255,.10)` | `rgba(20,28,48,.08)` |
+| 正文 | `--text-primary` | `#f2f3f7` | `#161922` |
+| 次要 | `--text-secondary` | `#c2c8d4` | `#525a6c` |
+| 弱 | `--text-muted` | `#9aa2b2` | `#7e8698` |
+| 禁用 | `--text-disabled` | `#7c8492` | `#9aa2ae` |
+| 占位 | `--text-placeholder` | `#9aa2b2` | `#7e8698` |
+| 分隔线 / 极细线 | `--border` / `--hairline` | `rgba(255,255,255,.075)` | `rgba(20,28,48,.085)` |
+| hover 描边 | `--border-strong` | `rgba(255,255,255,.13)` | `rgba(20,28,48,.14)` |
+| 强调（文字/边框） | `--accent` / `--accent-hover` | `#6c7ce6` / `#5a6ad8` | `#4f63d6` / `#3e50bd` |
+| 强调实心（白字小徽章） | `--accent-solid` | `#5b6ad8` | `#4f63d6` |
+| 强调淡底/描边/聚焦环 | `--accent-soft` / `--accent-line` / `--accent-ring` | `#1d2030` / `.45` / `.20` | `#eef0fb` / `.5` / `.20` |
+| 成功（文字 / 实心 / 柔底） | `--success` / `--success-solid` / `--success-soft` | `#6fd99b` / `#22c55e` / `#1e3a2b` | `#137a37` / `#22c55e` / `#e4f6ec` |
+| 危险（文字 / 实心 / 柔底） | `--danger` / `--danger-solid` / `--danger-soft` | `#f28b82` / `#ef4444` / `#45272a` | `#c62828` / `#ef4444` / `#fbe9e9` |
+| 警告（文字 / 实心 / 柔底） | `--warning` / `--warning-solid` / `--warning-soft` | `#f2b544` / `#f59e0b` / `#3f3220` | `#a94e08` / `#f59e0b` / `#fbf0df` |
+
+> 语义色分文字档（`--success/--danger/--warning`）、实心档（`--*-solid`）、柔底档（`--*-soft`）与描边档（`--*-border`）；
+> 柔底一律实色，主按钮走中性口径（`--bg-tertiary` + `--border-strong`），不再使用靛蓝/白色实心 CTA。
+> 材质档（`html[data-backdrop]`）另有一组面层覆盖，与宿主 `html.qd-backdrop` 同步。
 
 **尺寸阶梯**
 
 | 类别 | 值 |
 |---|---|
-| 圆角 | `--radius-xs` 4 / `--radius-sm` 6 / `--radius` 6 / `--radius-md` 10 / `--radius-lg` 10 / `--radius-xl` 14 / `--radius-pill` |
+| 圆角 | `--radius-xs` 4 / `--radius-sm` 7 / `--radius` 7 / `--radius-md` 10 / `--radius-lg` 12 / `--radius-xl` 14 / `--radius-pill` 999px |
 | 间距 | `--sp-1..6` = 4/8/12/16/20/24 |
 | 字号 | `--fs-xs` 11 / `--fs-sm` 12 / `--fs-md` 13 / `--fs-lg` 15（`--fs-xl` 16、`--fs-2xl` 20 仅用于数值展示） |
 | 字重 | `--fw-normal` 400 / `--fw-medium` 500 / `--fw-semibold` 600 |
-| 动效 | `--transition` 150ms（只给 color/background/border） |
+| 动效 | `--transition` 160ms cubic-bezier(.32,.72,0,1)（只给 color/background/border） |
 
 **高度基准（与宿主一致，不得自造）**
 

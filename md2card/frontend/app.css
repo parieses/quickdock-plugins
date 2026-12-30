@@ -17,7 +17,7 @@
 .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .seg-btn { border: none; background: transparent; color: var(--text-secondary); font-size: 12px; padding: 5px 12px; cursor: pointer; transition: background .12s; }
 .seg-btn:hover { background: var(--bg-hover); }
-.seg-btn.active { background: var(--accent-solid); color: #fff; }
+.seg-btn.active { background: var(--select-bg); color: var(--text-primary); }
 /* 文字模式下才显示模板 */
 .toolbar.hide-template #selTemplate,
 .toolbar.hide-template .tpl-label { display: none; }

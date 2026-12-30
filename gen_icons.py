@@ -160,7 +160,7 @@ for _g, _names in {
                geoip control-receiver lan-scanner""".split(),
     "amber": """crypto-toolbox hash-calc jwt-decoder login-tester dir-buster
                 subdomain-enum site-audit game-roguelike otp breach-check secrets-scanner disk-shredder""".split(),
-    "green": "database data-generator disk-analyzer app-manager junk-cleaner game-snake game-gomoku game-proxx xiangqi".split(),
+    "green": "database data-generator disk-analyzer app-manager junk-cleaner wb-insight game-snake game-gomoku game-proxx xiangqi".split(),
     "pink": "image-studio exif-viewer image-uploader game-code-snake photo-library md2card video-to-gif".split(),
 }.items():
     for _n in _names:
