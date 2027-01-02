@@ -14,9 +14,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 11px;
+  gap: 4px;
+  height: 30px;
+  padding: 0 12px;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   background: var(--bg-tertiary);
@@ -26,7 +26,7 @@
   font-weight: 500;
   line-height: 1;
   cursor: pointer;
-  transition: background var(--transition), border-color var(--transition), color var(--transition);
+  transition: background var(--transition), border-color var(--transition), color var(--transition), transform var(--transition);
   white-space: nowrap;
   user-select: none;
 }
@@ -37,13 +37,14 @@
   color: var(--text-primary);
 }
 
-.btn:active {
+.btn:active:not(:disabled) {
   background: var(--bg-active);
+  transform: translateY(0.5px) scale(.97);
 }
 
 .btn:focus-visible {
-  outline: 1px solid var(--accent);
-  outline-offset: 1px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* 主按钮：与宿主 CTA 同口径，中性控件底 + 略强描边，不再用靛蓝/白色实心块 */
@@ -140,7 +141,6 @@
   height: 32px;
   padding: 0 16px;
   font-size: var(--fs-md);
-  border-radius: var(--radius-md);
 }
 
 /* 图标按钮：正方形，宽度跟着高度走 */
@@ -271,22 +271,21 @@ textarea.input {
   font-family: var(--font-mono);
 }
 
-.input:hover,
-.select:hover,
-.textarea:hover {
+.input:hover:not(:disabled),
+.select:hover:not(:disabled),
+.textarea:hover:not(:disabled) {
   border-color: var(--border-strong);
 }
 
+/* 聚焦＝中性 focus 边，无蓝色光环（与宿主 .qd-input:focus 同口径；
+   组件里另有 .input-sm 等聚焦规则的也统一到 --focus-border） */
 .input:focus,
 .select:focus,
 .textarea:focus {
   outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  border-color: var(--focus-border);
+  box-shadow: none;
 }
-
-/* 与宿主 .qd-input:focus 同款：accent 边 + 3px 柔光环；
-   按钮的 :focus-visible outline 见「按钮体系」，无障碍需要，仍然保留。 */
 
 .input::placeholder,
 .textarea::placeholder {
@@ -308,7 +307,7 @@ textarea.input {
 .select:disabled,
 .textarea:disabled {
   color: var(--text-disabled);
-  background: var(--bg-secondary);
+  background: var(--bg-primary);
   cursor: not-allowed;
 }
 
@@ -351,9 +350,69 @@ textarea.input {
 .input-xxs:focus,
 .select-xxs:focus,
 .textarea-xxs:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  border-color: var(--focus-border);
+  box-shadow: none;
 }
+
+/* ------------------------------------------------------------
+ * 原生勾选框 / 单选框（与宿主 style.css 同一套绘制）
+ * WebView2 按系统主题画的原生 checkbox 在深色界面里是块发白的小方块，
+ * 亮度和任何一层底色都对不上，这里用 appearance:none 自己画：
+ * 未选是「比卡片沉一档的小方块」，选中是强调色实底 + 白勾。
+ * ---------------------------------------------------------- */
+input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--check-border);
+  border-radius: var(--radius-xs);
+  background-color: var(--check-bg);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100%;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+  --qd-check-color: var(--accent);
+}
+input[type="checkbox"]:hover:not(:disabled) { border-color: var(--text-disabled); }
+input[type="checkbox"]:checked,
+input[type="checkbox"]:indeterminate {
+  background-color: var(--qd-check-color);
+  border-color: var(--qd-check-color);
+}
+input[type="checkbox"]:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.7 8.5l2.9 2.9 5.7-6.2' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+input[type="checkbox"]:indeterminate {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8h8' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.45; }
+
+input[type="radio"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--check-border);
+  border-radius: var(--radius-pill);
+  background-color: var(--check-bg);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+  --qd-check-color: var(--accent);
+}
+input[type="radio"]:hover:not(:disabled) { border-color: var(--text-disabled); }
+input[type="radio"]:checked {
+  border-color: var(--qd-check-color);
+  background-image: radial-gradient(circle, var(--qd-check-color) 0 3px, transparent 3px);
+}
+input[type="radio"]:disabled { cursor: not-allowed; opacity: 0.45; }
 
 .select {
   appearance: none;
@@ -484,13 +543,11 @@ textarea.input {
 }
 
 .list-item.active {
-  background: var(--accent-soft);
-  border-left: 3px solid var(--accent);
-  padding-left: 11px;
+  background: var(--select-bg);
 }
 
 .list-item.selected {
-  background: var(--accent-soft);
+  background: var(--select-bg);
 }
 
 .list-item-icon {
@@ -555,8 +612,8 @@ textarea.input {
 }
 
 .tree-node.active {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--select-bg);
+  color: var(--text-primary);
 }
 
 .tree-node-icon {
@@ -682,7 +739,7 @@ textarea.input {
 .tabs [role="tab"]:focus-visible,
 .tabs-sm [role="tab"]:focus-visible,
 .p-tabs [role="tab"]:focus-visible {
-  outline: 1px solid var(--accent);
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
   border-radius: var(--radius-xs);
 }
@@ -725,10 +782,11 @@ textarea.input {
   background: var(--bg-hover);
 }
 
+/* 当前选中＝中性高亮 + 细描边（与宿主 .qd-btn.is-on / .qt-btn.active 同款） */
 .seg-btn.active {
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: var(--fw-semibold);
+  background: var(--select-bg);
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px var(--hairline);
 }
 
 .tab-icon {
@@ -822,9 +880,9 @@ textarea.input {
 
 .card {
   background: var(--card-bg);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-md);
-  box-shadow: var(--card-highlight);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card), var(--card-highlight);
   overflow: hidden;
 }
 
@@ -1033,7 +1091,7 @@ textarea.input {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: var(--overlay);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1045,7 +1103,7 @@ textarea.input {
 .modal-mask {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: var(--overlay);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1057,8 +1115,8 @@ textarea.input {
   max-width: 92vw;
   max-height: 88vh;
   overflow: auto;
-  background: var(--bg-tertiary);
-  border: 1px solid var(--hairline);
+  background: var(--modal-bg);
+  border: 1px solid var(--card-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-2);
   animation: slideUp 200ms ease;
@@ -1069,7 +1127,7 @@ textarea.input {
 .modal-compact {
   width: 500px;
   border-radius: var(--radius-lg);
-  border-color: var(--border);
+  border-color: var(--card-border);
   padding: 16px;
   display: flex;
   flex-direction: column;
